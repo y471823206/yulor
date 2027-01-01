@@ -16,7 +16,6 @@ export const StarhubWorkbenchScreen = React.memo(function StarhubWorkbenchScreen
     const isAdmin = account.role === 'admin';
     const { config } = useStarhubPortalConfig();
     const [showNativeBriefings, setShowNativeBriefings] = React.useState(false);
-    const [reloadKey, setReloadKey] = React.useState(0);
 
     // Non-admin accounts never see the StarHub Workbench.
     if (!isAdmin) {
@@ -83,7 +82,6 @@ export const StarhubWorkbenchScreen = React.memo(function StarhubWorkbenchScreen
     return (
         <View style={{ flex: 1, position: 'relative', backgroundColor: theme.colors.surface }}>
             <iframe
-                key={`${resolvedUrl}#${reloadKey}`}
                 src={resolvedUrl}
                 title="星枢工作台"
                 style={{
@@ -94,47 +92,6 @@ export const StarhubWorkbenchScreen = React.memo(function StarhubWorkbenchScreen
                     backgroundColor: 'transparent',
                 }}
             />
-            <View
-                style={{
-                    position: 'absolute',
-                    top: 12,
-                    right: 16,
-                    flexDirection: 'row',
-                    gap: 8,
-                    zIndex: 20,
-                }}
-            >
-                <Pressable
-                    testID="starhub-workbench-refresh"
-                    onPress={() => setReloadKey((n) => n + 1)}
-                    style={({ pressed }) => ({
-                        paddingHorizontal: 10,
-                        paddingVertical: 6,
-                        borderRadius: 999,
-                        backgroundColor: theme.dark ? 'rgba(15,23,42,0.78)' : 'rgba(255,255,255,0.88)',
-                        borderWidth: 1,
-                        borderColor: theme.dark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.12)',
-                        opacity: pressed ? 0.7 : 1,
-                    })}
-                >
-                    <Text style={{ fontSize: 12, fontWeight: '500', color: theme.colors.text }}>刷新</Text>
-                </Pressable>
-                <Pressable
-                    testID="starhub-workbench-native-toggle"
-                    onPress={() => setShowNativeBriefings(true)}
-                    style={({ pressed }) => ({
-                        paddingHorizontal: 10,
-                        paddingVertical: 6,
-                        borderRadius: 999,
-                        backgroundColor: theme.dark ? 'rgba(15,23,42,0.78)' : 'rgba(255,255,255,0.88)',
-                        borderWidth: 1,
-                        borderColor: theme.dark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.12)',
-                        opacity: pressed ? 0.7 : 1,
-                    })}
-                >
-                    <Text style={{ fontSize: 12, fontWeight: '500', color: theme.colors.text }}>原决策台</Text>
-                </Pressable>
-            </View>
         </View>
     );
 });
