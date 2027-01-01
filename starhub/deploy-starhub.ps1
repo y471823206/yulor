@@ -323,7 +323,7 @@ case "`$ARCH" in
   aarch64|arm64) BUILD_PLAT="linux/arm64" ;;
   *) BUILD_PLAT="linux/amd64" ;;
 esac
-sed -E 's|^FROM --platform=[^ ]+ |FROM |; s|^(FROM node:.*)$|\1\nENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com\nENV npm_config_registry=https://registry.npmmirror.com|' Dockerfile > Dockerfile.starhub-build
+sed -E 's|^FROM --platform=[^ ]+ |FROM |; s|^(FROM node:.*)$|\1\nENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com\nENV npm_config_registry=https://registry.npmmirror.com\nENV ELECTRON_SKIP_BINARY_DOWNLOAD=1\nENV PLAYWRIGHT_SKIP_BROWSER_DOWNLOAD=1|' Dockerfile > Dockerfile.starhub-build
 sudo docker build --network=host -f Dockerfile.starhub-build -t "$newTag" -t "yulor-starhub:latest" .
 echo "BUILD_OK: $newTag"
 "@
@@ -402,9 +402,10 @@ rm -rf "`$CLI_BUILD/packages/lmc-wire" "`$CLI_BUILD/packages/lmc-cli"
 cp -a "$remoteBuildDir/packages/lmc-wire" "`$CLI_BUILD/packages/lmc-wire"
 cp -a "$remoteBuildDir/packages/lmc-cli" "`$CLI_BUILD/packages/lmc-cli"
 cd "`$CLI_BUILD"
-corepack pnpm install --frozen-lockfile --filter lmc-cli... --filter lmc-wire...
-corepack pnpm --filter lmc-wire --fail-if-no-match build
-corepack pnpm --filter lmc-cli build
+PNPM="npx --yes pnpm@10.11.0"
+`$PNPM install --frozen-lockfile --ignore-scripts --filter link-my-cli... --filter lmc-wire...
+`$PNPM --filter lmc-wire --fail-if-no-match build
+`$PNPM --filter link-my-cli build
 
 CLI_TARGET="/home/yulor/.yulor/cli/current"
 if sudo test -d "`$CLI_TARGET/dist"; then
@@ -414,6 +415,7 @@ fi
 sudo rm -rf "`$CLI_TARGET/dist"
 sudo cp -a "`$CLI_BUILD/packages/lmc-cli/dist" "`$CLI_TARGET/dist"
 sudo chown -R yulor:yulor "`$CLI_TARGET/dist"
+tar -czf /tmp/yulor-cli-dist.tar.gz -C "`$CLI_BUILD/packages/lmc-cli" dist
 echo "VM_CLI_SYNC_OK"
 "@
         Invoke-VmBash -HostTarget $sshTarget -KeyPath $SshKey -Script $cliScript | Out-Null
@@ -422,17 +424,22 @@ echo "VM_CLI_SYNC_OK"
         $winCliTarget = Join-Path $HOME '.yulor\cli\current'
         if (-not $SkipWinCli -and (Test-Path $winCliTarget)) {
             Write-Step "同步本机 Windows CLI（$winCliTarget）"
-            & pnpm --filter lmc-wire --fail-if-no-match build
-            if ($LASTEXITCODE -ne 0) { throw "本机 lmc-wire 构建失败" }
-            & pnpm --filter lmc-cli build
-            if ($LASTEXITCODE -ne 0) { throw "本机 lmc-cli 构建失败" }
-
-            $winDist = Join-Path $winCliTarget 'dist'
-            $winBak = Join-Path $winCliTarget 'dist.bak'
-            if (Test-Path $winBak) { Remove-Item $winBak -Recurse -Force }
-            if (Test-Path $winDist) { Copy-Item $winDist $winBak -Recurse -Force }
-            Copy-Item (Join-Path $repoRoot 'packages\lmc-cli\dist\*') $winDist -Recurse -Force
-            Write-Ok "本机 Windows CLI 已更新（旧版备份在 $winBak）"
+            $winDistTar = Join-Path ([System.IO.Path]::GetTempPath()) "yulor-cli-dist-$stamp.tar.gz"
+            try {
+                & scp -i $SshKey -o BatchMode=yes -o StrictHostKeyChecking=no "${sshTarget}:/tmp/yulor-cli-dist.tar.gz" $winDistTar
+                if ($LASTEXITCODE -ne 0) { throw "下载 VM 构建的 CLI dist 失败" }
+                $winDist = Join-Path $winCliTarget 'dist'
+                $winBak = Join-Path $winCliTarget 'dist.bak'
+                if (Test-Path $winBak) { Remove-Item $winBak -Recurse -Force }
+                if (Test-Path $winDist) { Copy-Item $winDist $winBak -Recurse -Force }
+                Remove-Item $winDist -Recurse -Force -ErrorAction SilentlyContinue
+                & tar -xzf $winDistTar -C $winCliTarget
+                if ($LASTEXITCODE -ne 0) { throw "解压 Windows CLI dist 失败" }
+                Write-Ok "本机 Windows CLI 已更新（旧版备份在 $winBak）"
+            } finally {
+                if (Test-Path $winDistTar) { Remove-Item $winDistTar -Force -ErrorAction SilentlyContinue }
+                Invoke-VmQuery -HostTarget $sshTarget -KeyPath $SshKey -Cmd "rm -f /tmp/yulor-cli-dist.tar.gz" | Out-Null
+            }
         }
     }
 
