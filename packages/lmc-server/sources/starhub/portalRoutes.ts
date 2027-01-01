@@ -337,12 +337,14 @@ export function registerStarhubPortalRoutes(
             });
 
             reply.code(upstreamRes.status);
+            const upstreamContentType = (upstreamRes.headers.get('content-type') || '').toLowerCase();
+            const isUpstreamHtml = htmlResponse || upstreamContentType.includes('text/html');
             upstreamRes.headers.forEach((value, key) => {
                 const lower = key.toLowerCase();
                 if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-encoding' || lower === 'x-frame-options' || lower === 'content-security-policy') return;
                 reply.header(key, value);
             });
-            if (htmlResponse) {
+            if (isUpstreamHtml) {
                 allowSameOriginFrame(reply);
             }
             reply.header('Cache-Control', 'no-store');
