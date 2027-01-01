@@ -317,7 +317,13 @@ echo "BUILD_OK: $newTag"
             $buildScript = @"
 set -euo pipefail
 cd "$remoteBuildDir"
-sudo docker build -f Dockerfile -t "$newTag" -t "yulor-starhub:latest" .
+ARCH=`$(uname -m)
+case "`$ARCH" in
+  x86_64) BUILD_PLAT="linux/amd64" ;;
+  aarch64|arm64) BUILD_PLAT="linux/arm64" ;;
+  *) BUILD_PLAT="linux/amd64" ;;
+esac
+sudo docker build --build-arg "BUILDPLATFORM=`$BUILD_PLAT" -f Dockerfile -t "$newTag" -t "yulor-starhub:latest" .
 echo "BUILD_OK: $newTag"
 "@
         }
