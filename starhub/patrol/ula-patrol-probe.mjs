@@ -293,11 +293,9 @@ async function runHeadlessBrowserSmoke() {
             })`,
             returnByValue: true,
         });
-        ws.close();
-
         const dom = JSON.parse(evalRes?.result?.value || '{}');
         const ok = !dom.hasCrash && dom.bodyLen > 10 && pageErrors.length === 0 && failedRequests.length === 0;
-        return [{
+        const results = [{
             id: 'headless-chrome-spa',
             area: '前端页面渲染',
             ok,
@@ -307,6 +305,91 @@ async function runHeadlessBrowserSmoke() {
                 ? `title="${dom.title}", bodyLen=${dom.bodyLen}, pageErrors=0, http5xx=0`
                 : `hasCrash=${dom.hasCrash}, bodyLen=${dom.bodyLen}, pageErrors=${JSON.stringify(pageErrors)}, consoleErrors=${JSON.stringify(consoleErrors.slice(0, 3))}, http5xx=${JSON.stringify(failedRequests)}`,
         }];
+
+        // Deep click-through patrol inside StarHub Workbench (checks broken <img>, nested <iframe>, JS errors across nav views)
+        const wbPageErrors = [];
+        const wbFailedAssets = [];
+        ws.addEventListener('message', (ev) => {
+            const msg = JSON.parse(String(ev.data));
+            if (msg.method === 'Runtime.exceptionThrown') {
+                const details = msg.params?.exceptionDetails;
+                wbPageErrors.push(String(details?.exception?.description || details?.text || 'JS error').slice(0, 200));
+            } else if (msg.method === 'Network.responseReceived') {
+                const status = msg.params?.response?.status;
+                const url = String(msg.params?.response?.url || '');
+                if (typeof status === 'number' && status >= 400 && url.startsWith(STARHUB_BASE)) {
+                    wbFailedAssets.push(`${status} ${url}`);
+                }
+            }
+        });
+
+        await send('Page.navigate', { url: `${STARHUB_BASE}/` });
+        await new Promise((r) => setTimeout(r, 2500));
+
+        const tabsToClick = ['内容产线', '搜推策略', '产品研发', 'AI Partner'];
+        const brokenImages = [];
+        const brokenIframes = [];
+
+        for (const tabLabel of tabsToClick) {
+            await send('Runtime.evaluate', {
+                expression: `(() => {
+                    const els = Array.from(document.querySelectorAll('a,button,[role="button"],li,div,span'));
+                    const hit = els.find(el => el.children.length === 0 && (el.textContent || '').trim() === ${JSON.stringify(tabLabel)});
+                    if (hit) hit.click();
+                    return Boolean(hit);
+                })()`,
+                returnByValue: true,
+            });
+            await new Promise((r) => setTimeout(r, 1200));
+
+            const auditRes = await send('Runtime.evaluate', {
+                expression: `JSON.stringify({
+                    brokenImgs: Array.from(document.querySelectorAll('img'))
+                        .filter(img => {
+                            const s = (img.getAttribute('src') || '').trim();
+                            return s && img.offsetParent !== null && img.complete && img.naturalWidth === 0;
+                        })
+                        .map(img => img.getAttribute('src'))
+                        .slice(0, 5),
+                    iframeSrcs: Array.from(document.querySelectorAll('iframe'))
+                        .map(f => f.getAttribute('src') || '')
+                        .filter(Boolean)
+                        .slice(0, 5)
+                })`,
+                returnByValue: true,
+            });
+            const audit = JSON.parse(auditRes?.result?.value || '{}');
+            for (const src of (audit.brokenImgs || [])) {
+                brokenImages.push(`${tabLabel}:${src}`);
+            }
+            for (const src of (audit.iframeSrcs || [])) {
+                if (src.startsWith('/')) {
+                    try {
+                        const r = await fetchWithTimeout(`${STARHUB_BASE}${src}`);
+                        const ct = String(r.headers.get('content-type') || '');
+                        if (r.status !== 200 || !ct.includes('text/html')) {
+                            brokenIframes.push(`${tabLabel}:${src} (HTTP ${r.status})`);
+                        }
+                    } catch (e) {
+                        brokenIframes.push(`${tabLabel}:${src} (${e.message})`);
+                    }
+                }
+            }
+        }
+
+        ws.close();
+        const wbOk = wbPageErrors.length === 0 && wbFailedAssets.length === 0 && brokenImages.length === 0 && brokenIframes.length === 0;
+        results.push({
+            id: 'starhub-workbench-deep-click',
+            area: '星枢工作台实测点击',
+            ok: wbOk,
+            severity: 'P1',
+            title: '星枢工作台子页面存在破图、预览空白或报错',
+            evidence: wbOk
+                ? `clicked ${tabsToClick.join('/')}: 0 broken images, 0 broken iframes, 0 JS/HTTP errors`
+                : `brokenImgs=${JSON.stringify(brokenImages)}, brokenIframes=${JSON.stringify(brokenIframes)}, httpErrors=${JSON.stringify(wbFailedAssets.slice(0, 5))}, jsErrors=${JSON.stringify(wbPageErrors.slice(0, 3))}`,
+        });
+        return results;
     } catch (err) {
         return [{
             id: 'headless-chrome-spa',
