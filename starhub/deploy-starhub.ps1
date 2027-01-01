@@ -385,6 +385,30 @@ exit 2
 "@
         Invoke-VmBash -HostTarget $sshTarget -KeyPath $SshKey -Script $rolloutScript | Out-Null
         Write-Ok "线上容器切换成功且健康检查通过！"
+
+        Write-Step "触发发版后自动实测巡检（探针 -> 异常自动上报止水）"
+        $patrolScript = @'
+set -euo pipefail
+if [ -x /opt/yulor-patrol/ula-patrol-probe.mjs ]; then
+  set +e
+  sudo -iu yulor node /opt/yulor-patrol/ula-patrol-probe.mjs > /tmp/ula-postdeploy-probe.json
+  PROBE_RC=$?
+  set -e
+  cat /tmp/ula-postdeploy-probe.json
+  if [ "$PROBE_RC" -ne 0 ] && [ -x /opt/yulor-patrol/escalate-to-zhishui.mjs ]; then
+    sudo -iu yulor node /opt/yulor-patrol/escalate-to-zhishui.mjs --report-file /tmp/ula-postdeploy-probe.json || true
+  fi
+  rm -f /tmp/ula-postdeploy-probe.json
+else
+  echo "PATROL_SKIPPED: /opt/yulor-patrol/ula-patrol-probe.mjs not installed"
+fi
+'@
+        try {
+            Invoke-VmBash -HostTarget $sshTarget -KeyPath $SshKey -Script $patrolScript | Out-Null
+            Write-Ok "发版后自动实测巡检已执行完毕"
+        } catch {
+            Write-Warn "发版后巡检脚本返回非零（详情见上方日志，已尝试上报止水）"
+        }
     }
 
     # ------------------------------------------------------------
