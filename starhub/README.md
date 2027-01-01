@@ -28,6 +28,27 @@ pwsh -File .\starhub\sync-upstream.ps1
 
 如需仅把本地 `main` 参照分支快进到最新上游（不动 `starhub`），可追加 `-UpdateMainMirror`。
 
+### 一键安全发布与自动回滚（本机 -> VM 线上主实例）
+```powershell
+# 预演检查（只读，不改动线上）
+pwsh -File .\starhub\deploy-starhub.ps1 -DryRun
+
+# 完整发布前端皮肤 + 后端（约 3~5 分钟，自动备份 + 健康检查 + 失败自动回滚）
+pwsh -File .\starhub\deploy-starhub.ps1 -Target center
+
+# 仅改后端代码时的快速发布（约 15~30 秒，跳过前端重新打包）
+pwsh -File .\starhub\deploy-starhub.ps1 -Target server-fast
+
+# 仅更新 CLI（同步到 VM 与本机 Windows）
+pwsh -File .\starhub\deploy-starhub.ps1 -Target cli
+
+# 全量发布（前端 + 后端 + CLI）
+pwsh -File .\starhub\deploy-starhub.ps1 -Target all
+
+# 上线后如发现异常，一键手动回滚到上一版镜像
+pwsh -File .\starhub\deploy-starhub.ps1 -Rollback
+```
+
 ### 一键同步 Skill 与 `/` 工作流
 ```powershell
 # 从 OB 知识库推送到线上主实例（ai.99starhub.com）
