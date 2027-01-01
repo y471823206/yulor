@@ -172,7 +172,7 @@ if sudo grep -q '^YULOR_IMAGE=' "`$ENV_FILE"; then
 else
   echo "YULOR_IMAGE=`$IMG" | sudo tee -a "`$ENV_FILE" >/dev/null
 fi
-sudo docker compose -f "$ComposeDir/docker-compose.yml" up -d yulor
+sudo env -u COMPOSE_PROFILES YULOR_DOMAIN=localhost docker compose -f "$ComposeDir/docker-compose.yml" up -d yulor
 for i in `$(seq 1 $HealthTimeoutSec); do
   if curl -fsS "http://127.0.0.1:$HealthPort/health" >/dev/null 2>&1; then
     echo "ROLLBACK_HEALTH_OK: `$(curl -sS http://127.0.0.1:$HealthPort/health)"
@@ -350,7 +350,7 @@ set_image() {
 }
 
 set_image "`$NEW_IMG"
-sudo docker compose -f "$ComposeDir/docker-compose.yml" up -d yulor
+sudo env -u COMPOSE_PROFILES YULOR_DOMAIN=localhost docker compose -f "$ComposeDir/docker-compose.yml" up -d yulor
 
 HEALTH_OK=0
 for i in `$(seq 1 $HealthTimeoutSec); do
@@ -370,7 +370,7 @@ echo "=== 健康检查超时，打印最近 60 行容器日志 ===" >&2
 sudo docker logs --tail 60 yulor-yulor-1 >&2 || true
 echo "=== 正在自动回滚到上一版镜像：`$PREV_IMG ===" >&2
 set_image "`$PREV_IMG"
-sudo docker compose -f "$ComposeDir/docker-compose.yml" up -d yulor
+sudo env -u COMPOSE_PROFILES YULOR_DOMAIN=localhost docker compose -f "$ComposeDir/docker-compose.yml" up -d yulor
 
 for i in `$(seq 1 60); do
   if curl -fsS "http://127.0.0.1:$HealthPort/health" >/dev/null 2>&1; then
