@@ -242,11 +242,14 @@ exit 1
         & scp -i $SshKey -o BatchMode=yes -o StrictHostKeyChecking=no $tmpTar "${sshTarget}:${remoteTar}"
         if ($LASTEXITCODE -ne 0) { throw "scp 上传源码包失败" }
 
+        if ($remoteBuildDir -notmatch '^/opt/yulor-[a-zA-Z0-9_-]+$') {
+            throw "非法的远端构建目录：$remoteBuildDir"
+        }
         $unpackScript = @"
 set -euo pipefail
+sudo rm -rf "$remoteBuildDir"
 sudo mkdir -p "$remoteBuildDir"
 sudo chown -R ${VmUser}:${VmUser} "$remoteBuildDir"
-rm -rf "${remoteBuildDir:?}"/* "${remoteBuildDir:?}"/.[!.]* 2>/dev/null || true
 tar -xzf "$remoteTar" -C "$remoteBuildDir"
 rm -f "$remoteTar"
 echo "UNPACK_OK"
