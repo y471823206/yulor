@@ -84,11 +84,10 @@ function RosterCard({ specialist, half, defaultTemplate, onRun, onLedger }: { sp
     const cert = partner?.certification ?? null;
     const certView = cert ? certificationStatusView(cert.status) : null;
     const partnerNoLabel = cert?.partnerNo || `NO.${staffNumber(specialist.id, specialist.badgeNumber)}`;
-    const hasSoul = Boolean(partner?.soul?.trim());
-    const hasGoldenPage = Boolean(partner?.goldenPage?.trim());
+    const hasGoldenPage = Boolean(partner?.goldenPage?.trim() || partner?.soul?.trim());
     const memoryCount = partner?.memories?.length ?? 0;
     const showBadge = () => openCyberEmployeeBadge(badgeOfSpecialist(specialist, { tone: state.tone, label: state.label }, triggers), canOrder ? { label: t('lmc.specialists.dispatch'), icon: 'paper-plane-outline', onPress: () => openSpecialistDispatch(specialist, onRun) } : null);
-    const showDossier = (initialTab: 'certification' | 'soul' | 'goldenPage' | 'memories' = 'certification') =>
+    const showDossier = (initialTab: 'certification' | 'goldenPage' | 'memories' = 'certification') =>
         openPartnerDossier(specialist, { initialTab, onOpenBadge: showBadge });
 
     const runNow = async () => {
@@ -180,16 +179,6 @@ function RosterCard({ specialist, half, defaultTemplate, onRun, onLedger }: { sp
                     <Ionicons name="ribbon-outline" size={12} color={colors.brandInk} />
                     <Text style={{ ...uiFont.micro, color: theme.colors.text, ...Typography.default('semiBold') }}>{t('lmc.specialists.tabCertification')}</Text>
                 </Pressable>
-                {hasSoul ? (
-                    <Pressable
-                        accessibilityRole="button"
-                        onPress={() => showDossier('soul')}
-                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: uiRadius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.subtle, opacity: pressed ? 0.72 : 1 })}
-                    >
-                        <Ionicons name="sparkles-outline" size={12} color={theme.colors.textSecondary} />
-                        <Text style={{ ...uiFont.micro, color: theme.colors.text, ...Typography.default() }}>SOUL</Text>
-                    </Pressable>
-                ) : null}
                 {hasGoldenPage ? (
                     <Pressable
                         accessibilityRole="button"

@@ -370,7 +370,6 @@ export const SpecialistEditorDialog = React.memo(function SpecialistEditorDialog
                                 <MissionField testID="specialist-partner-report-url" label={t('lmc.specialists.certReportUrl')} placeholder="https://..." value={form.partnerReportUrl} onChangeText={(partnerReportUrl) => set({ partnerReportUrl })} maxLength={1000} autoCapitalize="none" autoCorrect={false} />,
                             )}
                             <MissionField testID="specialist-partner-grade-note" label={t('lmc.specialists.certGradeNote')} value={form.partnerGradeNote} onChangeText={(partnerGradeNote) => set({ partnerGradeNote })} maxLength={1000} multiline style={area(64)} />
-                            <MissionField testID="specialist-partner-soul" label={t('lmc.specialists.tabSoul')} placeholder={t('lmc.specialists.soulPlaceholder')} value={form.partnerSoul} onChangeText={(partnerSoul) => set({ partnerSoul })} maxLength={SPECIALIST_LIMITS.partnerDoc} multiline style={area(140)} />
                             <MissionField testID="specialist-partner-golden" label={t('lmc.specialists.tabGoldenPage')} placeholder={t('lmc.specialists.goldenPagePlaceholder')} value={form.partnerGoldenPage} onChangeText={(partnerGoldenPage) => set({ partnerGoldenPage })} maxLength={SPECIALIST_LIMITS.partnerDoc} multiline style={area(140)} />
                         </Section>
 

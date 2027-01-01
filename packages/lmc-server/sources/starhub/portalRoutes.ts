@@ -363,4 +363,41 @@ export function registerStarhubPortalRoutes(
         const wildcard = ((req.params as Record<string, string>)['*'] ?? '').trim();
         return proxyToStarhubWorkbench(req, reply, `/api/${wildcard}`, false);
     });
+
+    // Serve hosted StarHub AI Partner onboarding/exam report HTMLs & assets (/demo/partners/*)
+    const partnerReportsDir = path.resolve(
+        process.env.STARHUB_PARTNER_REPORTS_DIR?.trim()
+        || path.join(process.env.DATA_DIR?.trim() || '/srv/data', 'starhub-partner-reports'),
+    );
+    app.get('/demo/partners/*', async (req, reply) => {
+        const rawRel = ((req.params as Record<string, string>)['*'] ?? '').trim().replace(/^\/+/, '');
+        if (!rawRel || rawRel.includes('..') || rawRel.includes('\\') || !/^[a-z0-9._/-]{1,180}$/i.test(rawRel)) {
+            return reply.code(400).type('text/plain; charset=utf-8').send('Invalid report path');
+        }
+        const target = path.resolve(partnerReportsDir, rawRel);
+        if (!target.startsWith(partnerReportsDir + path.sep)) {
+            return reply.code(400).type('text/plain; charset=utf-8').send('Invalid report path');
+        }
+        const ext = path.extname(target).toLowerCase();
+        const mime = MIME_BY_EXT[ext];
+        if (!mime) {
+            return reply.code(404).type('text/plain; charset=utf-8').send('Unsupported asset type');
+        }
+        try {
+            const bytes = await fs.readFile(target);
+            reply.header('Cache-Control', 'private, max-age=300');
+            return reply.type(mime).send(bytes);
+        } catch {
+            if (ext === '.html' || ext === '.htm') {
+                return reply.code(404).type('text/html; charset=utf-8').send(
+                    renderStatusHtml(
+                        '未找到考核报告',
+                        `未能找到对应的 AI Partner 考核报告文件（${rawRel}）。请确认报告已同步至服务端。`,
+                        false,
+                    ),
+                );
+            }
+            return reply.code(404).type('text/plain; charset=utf-8').send('Not found');
+        }
+    });
 }

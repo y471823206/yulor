@@ -25,8 +25,8 @@ import { showToast } from '../Toast';
 import { UtilityDialog } from '../UtilityDialog';
 import { specialistErrorText } from './specialistsModel';
 
-type DossierTab = 'certification' | 'soul' | 'goldenPage' | 'memories';
-const TABS: readonly DossierTab[] = ['certification', 'soul', 'goldenPage', 'memories'];
+type DossierTab = 'certification' | 'goldenPage' | 'memories';
+const TABS: readonly DossierTab[] = ['certification', 'goldenPage', 'memories'];
 
 export function certificationStatusView(status?: PartnerCertificationStatus): { label: string; tone: 'success' | 'warning' | 'neutral' } {
     switch (status) {
@@ -61,7 +61,7 @@ export const PartnerDossierDialog = React.memo(function PartnerDossierDialog({
     const memories = partner?.memories ?? [];
 
     const [tab, setTab] = React.useState<DossierTab>(initialTab);
-    const [editingDoc, setEditingDoc] = React.useState<'soul' | 'goldenPage' | null>(null);
+    const [editingGoldenPage, setEditingGoldenPage] = React.useState(false);
     const [docDraft, setDocDraft] = React.useState('');
     const [savingDoc, setSavingDoc] = React.useState(false);
 
@@ -72,24 +72,26 @@ export const PartnerDossierDialog = React.memo(function PartnerDossierDialog({
     const canEditMemories = specialist.canManage || specialist.canApprove;
     const certView = certificationStatusView(cert?.status);
     const partnerNoLabel = cert?.partnerNo || `NO.${staffNumber(specialist.id, specialist.badgeNumber)}`;
+    const goldenPageContent = partner?.goldenPage?.trim() || partner?.soul?.trim() || '';
 
-    const startEditDoc = (kind: 'soul' | 'goldenPage') => {
-        setDocDraft(kind === 'soul' ? (partner?.soul ?? '') : (partner?.goldenPage ?? ''));
-        setEditingDoc(kind);
+    const startEditGoldenPage = () => {
+        setDocDraft(goldenPageContent);
+        setEditingGoldenPage(true);
     };
 
     const saveDoc = async () => {
-        if (!editingDoc || savingDoc) return;
+        if (!editingGoldenPage || savingDoc) return;
         setSavingDoc(true);
         try {
+            const nextDoc = docDraft.trim();
             await saveSpecialist(specialist.id, {
                 partner: {
                     ...(partner ?? {}),
-                    [editingDoc]: docDraft.trim(),
+                    goldenPage: nextDoc,
                 },
             });
             showToast(t('lmc.specialists.saved'), 'success');
-            setEditingDoc(null);
+            setEditingGoldenPage(false);
         } catch (err) {
             showToast(specialistErrorText(err), 'error');
         }
@@ -130,16 +132,13 @@ export const PartnerDossierDialog = React.memo(function PartnerDossierDialog({
         }
     };
 
-    const renderDocPane = (kind: 'soul' | 'goldenPage') => {
-        const content = kind === 'soul' ? (partner?.soul ?? '') : (partner?.goldenPage ?? '');
-        const isEditing = editingDoc === kind;
-        const emptyHint = kind === 'soul' ? t('lmc.specialists.soulEmpty') : t('lmc.specialists.goldenPageEmpty');
-        if (isEditing) {
+    const renderGoldenPagePane = () => {
+        if (editingGoldenPage) {
             return (
                 <View style={{ gap: 12 }}>
                     <MissionField
-                        testID={`partner-doc-editor-${kind}`}
-                        label={kind === 'soul' ? t('lmc.specialists.tabSoul') : t('lmc.specialists.tabGoldenPage')}
+                        testID="partner-doc-editor-goldenPage"
+                        label={t('lmc.specialists.tabGoldenPage')}
                         value={docDraft}
                         onChangeText={setDocDraft}
                         maxLength={SPECIALIST_LIMITS.partnerDoc}
@@ -147,7 +146,7 @@ export const PartnerDossierDialog = React.memo(function PartnerDossierDialog({
                         style={{ minHeight: 320, lineHeight: 20, textAlignVertical: 'top' }}
                     />
                     <View style={{ flexDirection: 'row', justifyContent: 'flex-end', gap: 8 }}>
-                        <MissionButton label={t('common.cancel')} disabled={savingDoc} onPress={() => setEditingDoc(null)} />
+                        <MissionButton label={t('common.cancel')} disabled={savingDoc} onPress={() => setEditingGoldenPage(false)} />
                         <MissionButton kind="primary" label={t('common.save')} busy={savingDoc} onPress={() => void saveDoc()} />
                     </View>
                 </View>
@@ -157,17 +156,17 @@ export const PartnerDossierDialog = React.memo(function PartnerDossierDialog({
             <View style={{ gap: 12 }}>
                 {specialist.canManage ? (
                     <View style={{ flexDirection: 'row', justifyContent: 'flex-end' }}>
-                        <MissionButton icon="create-outline" label={t('lmc.specialists.edit')} onPress={() => startEditDoc(kind)} />
+                        <MissionButton icon="create-outline" label={t('lmc.specialists.edit')} onPress={startEditGoldenPage} />
                     </View>
                 ) : null}
-                {content ? (
+                {goldenPageContent ? (
                     <View style={{ padding: 14, borderRadius: uiRadius.control, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.subtle }}>
                         <Text selectable style={{ ...uiFont.bodySm, lineHeight: 22, color: theme.colors.text, ...Typography.default() }}>
-                            {content}
+                            {goldenPageContent}
                         </Text>
                     </View>
                 ) : (
-                    <MissionNotice icon="document-text-outline">{emptyHint}</MissionNotice>
+                    <MissionNotice icon="document-text-outline">{t('lmc.specialists.goldenPageEmpty')}</MissionNotice>
                 )}
             </View>
         );
@@ -216,14 +215,12 @@ export const PartnerDossierDialog = React.memo(function PartnerDossierDialog({
                         value: key,
                         label: key === 'certification'
                             ? t('lmc.specialists.tabCertification')
-                            : key === 'soul'
-                                ? t('lmc.specialists.tabSoul')
-                                : key === 'goldenPage'
-                                    ? t('lmc.specialists.tabGoldenPage')
-                                    : `${t('lmc.specialists.tabMemories')} (${memories.length})`,
+                            : key === 'goldenPage'
+                                ? t('lmc.specialists.tabGoldenPage')
+                                : `${t('lmc.specialists.tabMemories')} (${memories.length})`,
                     }))}
                     value={tab}
-                    onChange={(next) => { setEditingDoc(null); setTab(next); }}
+                    onChange={(next) => { setEditingGoldenPage(false); setTab(next); }}
                 />
 
                 {tab === 'certification' ? (
@@ -309,8 +306,7 @@ export const PartnerDossierDialog = React.memo(function PartnerDossierDialog({
                     </View>
                 ) : null}
 
-                {tab === 'soul' ? renderDocPane('soul') : null}
-                {tab === 'goldenPage' ? renderDocPane('goldenPage') : null}
+                {tab === 'goldenPage' ? renderGoldenPagePane() : null}
 
                 {tab === 'memories' ? (
                     <View style={{ gap: 12 }}>
