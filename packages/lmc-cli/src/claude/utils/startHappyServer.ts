@@ -67,6 +67,7 @@ import {
     createHttpYulorPort,
     runAdminManageMarketplace,
     runAdminManageMembers,
+    runAdminManageSpecialists,
     runGetQuotaStatus,
     runGetReflectRecap,
     runGetWorkspaceRecap,
@@ -136,6 +137,7 @@ export const GROUP_BOT_EXCLUDED_TOOL_NAMES: ReadonlySet<string> = new Set<string
     // a group-bot session may be hosted under an admin account, but it acts for the whole chat.
     'admin_manage_marketplace',
     'admin_manage_members',
+    'admin_manage_specialists',
     'manage_extensions',
     'send_notification',
     'share_file',
@@ -636,6 +638,7 @@ export function createMcpServer(
         if (includeAdmin) {
             if (offered('admin_manage_marketplace')) mcp.registerTool('admin_manage_marketplace', YULOR_PLATFORM_TOOL_DEFS.admin_manage_marketplace, (args) => wrapYulor(() => runAdminManageMarketplace(yulor, args as any))());
             if (offered('admin_manage_members')) mcp.registerTool('admin_manage_members', YULOR_PLATFORM_TOOL_DEFS.admin_manage_members, (args) => wrapYulor(() => runAdminManageMembers(yulor, args as any))());
+            if (offered('admin_manage_specialists')) mcp.registerTool('admin_manage_specialists', YULOR_PLATFORM_TOOL_DEFS.admin_manage_specialists, (args) => wrapYulor(() => runAdminManageSpecialists(yulor, args as any))());
         }
     }
 

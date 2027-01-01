@@ -27,6 +27,7 @@ export const SPECIALIST_EXCLUDED_TOOL_NAMES: ReadonlySet<string> = new Set<strin
     ...ORCHESTRATION_TOOL_NAMES,
     'admin_manage_marketplace',
     'admin_manage_members',
+    'admin_manage_specialists',
     'manage_extensions',
     'manage_routines',
     'manage_missions',

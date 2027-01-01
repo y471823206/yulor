@@ -495,7 +495,7 @@ export function registerSpecialistRoutes(
 
     const requireActor = async (
         req: FastifyRequest,
-        opts?: { webOnly?: boolean; adminOnly?: boolean; runtimeReportOnly?: boolean },
+        opts?: { webOnly?: boolean; allowDeviceAdmin?: boolean; adminOnly?: boolean; runtimeReportOnly?: boolean },
     ): Promise<SpecialistActor> => {
         const token = bearer(req);
         if (!token) throw new AccessError(401, 'unauthorized', '需要登录访问');
@@ -513,6 +513,9 @@ export function registerSpecialistRoutes(
                     : 'device';
         if (opts?.webOnly && tokenKind !== 'web') {
             throw new AccessError(403, 'web_token_required', '该操作仅支持在 Yulor 网页端人工确认执行');
+        }
+        if (opts?.allowDeviceAdmin && tokenKind === 'session') {
+            throw new AccessError(403, 'web_or_device_token_required', '该操作不支持受限会话凭证，仅限主管理员通过网页端或管理员设备调用');
         }
         if (opts?.runtimeReportOnly && tokenKind === 'web') {
             throw new AccessError(403, 'runtime_token_required', '仅运行中的专员会话可回传执行进度与成果');
@@ -1051,7 +1054,7 @@ export function registerSpecialistRoutes(
 
         // 8. Admin selectable options (machines, members, departments, marketplace items)
         scope.get('/v1/lmc/specialists/admin/options', async (req, reply) => {
-            await requireActor(req, { webOnly: true, adminOnly: true });
+            await requireActor(req, { allowDeviceAdmin: true, adminOnly: true });
             reply.header('Cache-Control', 'no-store');
             const options = deps.listAdminOptions
                 ? await deps.listAdminOptions()
@@ -1061,7 +1064,7 @@ export function registerSpecialistRoutes(
 
         // 9. Admin create specialist
         scope.post('/v1/lmc/specialists/admin', { bodyLimit: 128 * 1024 }, async (req, reply) => {
-            const actor = await requireActor(req, { webOnly: true, adminOnly: true });
+            const actor = await requireActor(req, { allowDeviceAdmin: true, adminOnly: true });
             if (!checkRate(`admin:${actor.id}`, 60)) {
                 throw new AccessError(429, 'rate_limited', '操作过于频繁，请稍后再试');
             }
@@ -1122,7 +1125,7 @@ export function registerSpecialistRoutes(
 
         // 10. Admin update specialist
         scope.patch<{ Params: { id: string } }>('/v1/lmc/specialists/admin/:id', { bodyLimit: 128 * 1024 }, async (req) => {
-            const actor = await requireActor(req, { webOnly: true, adminOnly: true });
+            const actor = await requireActor(req, { allowDeviceAdmin: true, adminOnly: true });
             if (!checkRate(`admin:${actor.id}`, 60)) {
                 throw new AccessError(429, 'rate_limited', '操作过于频繁，请稍后再试');
             }
@@ -1191,7 +1194,7 @@ export function registerSpecialistRoutes(
 
         // 11. Admin delete specialist
         scope.delete<{ Params: { id: string } }>('/v1/lmc/specialists/admin/:id', async (req) => {
-            const actor = await requireActor(req, { webOnly: true, adminOnly: true });
+            const actor = await requireActor(req, { allowDeviceAdmin: true, adminOnly: true });
             const id = String(req.params.id ?? '');
             if (!SPECIALIST_ID_RE.test(id)) {
                 throw new AccessError(400, 'invalid_specialist_id', '专员 ID 格式无效');
@@ -1216,7 +1219,7 @@ export function registerSpecialistRoutes(
 
         // 12. Admin immediate scheduled-run test trigger
         scope.post<{ Params: { id: string } }>('/v1/lmc/specialists/admin/:id/run-schedule-now', async (req, reply) => {
-            const actor = await requireActor(req, { webOnly: true, adminOnly: true });
+            const actor = await requireActor(req, { allowDeviceAdmin: true, adminOnly: true });
             const id = String(req.params.id ?? '');
             if (!SPECIALIST_ID_RE.test(id)) {
                 throw new AccessError(400, 'invalid_specialist_id', '专员 ID 格式无效');

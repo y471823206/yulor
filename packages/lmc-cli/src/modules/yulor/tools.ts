@@ -28,6 +28,7 @@ import {
 import { createPoeBalanceReader } from '@/daemon/poeBalance';
 import { sampleMachineCpu, sampleMachineMemory } from '@/daemon/machineResources';
 import type { AgentMailClient, DirectoryEntry } from '@/modules/agentMail/agentMail';
+import { executeAdminManageSpecialists, type AdminManageSpecialistsArgs } from './adminSpecialists';
 import { readPersistedSessions } from '@/persistence';
 import {
     createHttpKvClient,
@@ -4002,6 +4003,17 @@ export async function runResourceHubSync(
     } catch (error) {
         return { isError: true, text: `resource_hub_sync failed: ${extractHttpError(error, 'Unknown error')}` };
     }
+}
+
+export async function runAdminManageSpecialists(
+    port: YulorToolPort,
+    args: AdminManageSpecialistsArgs,
+): Promise<YulorToolResponse> {
+    return executeAdminManageSpecialists(port, args, {
+        assertAdminGovernance,
+        compactJson,
+        extractHttpError,
+    });
 }
 
 export async function runTeamSpecialist(

@@ -1146,4 +1146,115 @@ describe('Digital Specialists (v2.10.160)', () => {
         });
         expect(engListAfter.json().specialists.some((s: any) => s.id === spec.id && s.accessScope === 'public')).toBe(true);
     });
+
+    it('allows host admin device tokens to manage specialists while denying session tokens and keeping approvals web-only', async () => {
+        const optsRes = await app.inject({
+            method: 'GET',
+            url: '/v1/lmc/specialists/admin/options',
+            headers: { authorization: 'Bearer admin-device' },
+        });
+        expect(optsRes.statusCode).toBe(200);
+
+        // Session tokens (even belonging to acct_admin) are strictly denied on admin CRUD
+        const sessionOpts = await app.inject({
+            method: 'GET',
+            url: '/v1/lmc/specialists/admin/options',
+            headers: { authorization: 'Bearer spec-session-1' },
+        });
+        expect(sessionOpts.statusCode).toBe(403);
+
+        // Non-admin web tokens remain denied
+        const coadminCreate = await app.inject({
+            method: 'POST',
+            url: '/v1/lmc/specialists/admin',
+            headers: { authorization: 'Bearer coadmin-web', origin: 'https://yulor.example.com' },
+            payload: {
+                name: '未授权专员',
+                role: '测试',
+                duty: '测试权限',
+                execution: { machineId: 'mach_1', directory: '/srv/test', agent: 'agy' },
+            },
+        });
+        expect(coadminCreate.statusCode).toBe(403);
+
+        // Admin device token can create, patch capabilities, trigger schedule, and delete
+        const createRes = await app.inject({
+            method: 'POST',
+            url: '/v1/lmc/specialists/admin',
+            headers: { authorization: 'Bearer admin-device' },
+            payload: {
+                name: '朝彻',
+                role: '内容主笔',
+                duty: '负责公众号文章撰写与去 AI 味润色',
+                execution: {
+                    machineId: 'mach_1',
+                    directory: '/srv/content',
+                    agent: 'agy',
+                    allowedMarketplaceItemIds: ['skill-old-1', 'skill-old-2'],
+                },
+                triggers: {
+                    manualEnabled: true,
+                    schedule: {
+                        enabled: true,
+                        cronExpression: '0 9 * * *',
+                        timezone: 'Asia/Shanghai',
+                        prompt: '检查今日选题',
+                    },
+                },
+            },
+        });
+        expect(createRes.statusCode).toBe(201);
+        const specId = createRes.json().specialist.id as string;
+
+        const patchRes = await app.inject({
+            method: 'PATCH',
+            url: `/v1/lmc/specialists/admin/${specId}`,
+            headers: { authorization: 'Bearer admin-device' },
+            payload: {
+                execution: {
+                    allowedMarketplaceItemIds: ['team-skill-wechat-article-v8-545e5fb6', 'team-skill-ai-humanizer-zh-e71f3709'],
+                },
+            },
+        });
+        expect(patchRes.statusCode).toBe(200);
+        expect(patchRes.json().specialist.execution.allowedMarketplaceItemIds).toEqual([
+            'team-skill-wechat-article-v8-545e5fb6',
+            'team-skill-ai-humanizer-zh-e71f3709',
+        ]);
+
+        // Session token cannot patch
+        const sessionPatch = await app.inject({
+            method: 'PATCH',
+            url: `/v1/lmc/specialists/admin/${specId}`,
+            headers: { authorization: 'Bearer spec-session-1' },
+            payload: { enabled: false },
+        });
+        expect(sessionPatch.statusCode).toBe(403);
+
+        // Run schedule now via admin-device
+        const runNowRes = await app.inject({
+            method: 'POST',
+            url: `/v1/lmc/specialists/admin/${specId}/run-schedule-now`,
+            headers: { authorization: 'Bearer admin-device' },
+        });
+        expect(runNowRes.statusCode).toBe(201);
+        const runId = runNowRes.json().run.id as string;
+
+        // Approvals & cancel remain strictly web-only (device token rejected)
+        const deviceCancel = await app.inject({
+            method: 'POST',
+            url: `/v1/lmc/specialists/runs/${runId}/cancel`,
+            headers: { authorization: 'Bearer admin-device' },
+        });
+        expect(deviceCancel.statusCode).toBe(403);
+
+        // Delete via admin-device
+        const delRes = await app.inject({
+            method: 'DELETE',
+            url: `/v1/lmc/specialists/admin/${specId}`,
+            headers: { authorization: 'Bearer admin-device' },
+        });
+        expect(delRes.statusCode).toBe(200);
+        expect(delRes.json()).toEqual({ ok: true });
+    });
 });

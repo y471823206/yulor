@@ -27,6 +27,7 @@ export const YULOR_COMMON_TOOL_NAMES = [
 export const YULOR_ADMIN_TOOL_NAMES = [
     'admin_manage_marketplace',
     'admin_manage_members',
+    'admin_manage_specialists',
 ] as const;
 
 /**
@@ -352,6 +353,31 @@ export const adminManageMembersSchema = {
         .describe('Write-only managed secret payload for set_member_secret ({ value?, secretType?, metadata?, secretFields?, description?, injectAsEnv? }).'),
 };
 
+export const adminManageSpecialistsSchema = {
+    action: z.enum([
+        'list',
+        'get',
+        'options',
+        'create',
+        'update',
+        'update_capabilities',
+        'delete',
+        'run_schedule_now',
+    ]).describe('Admin-only Digital Specialist (数字专员) management: list all specialists, get one by specialist_id or query (name/slug), list selectable options (machines, members, departments, marketplaceItems), create, update any config fields, update_capabilities (incrementally add/remove or replace execution.allowedMarketplaceItemIds), delete, or run_schedule_now.'),
+    specialist_id: z.string().regex(/^sp_[a-z0-9]{8,24}$/).optional()
+        .describe('Target Digital Specialist ID (`sp_*`). Required for delete; optional for get/update/update_capabilities/run_schedule_now if query uniquely matches a specialist name or slug.'),
+    query: z.string().trim().min(1).max(80).optional()
+        .describe('Optional specialist name or slug to resolve when specialist_id is omitted (for get/update/update_capabilities/run_schedule_now).'),
+    payload: z.record(z.string(), z.unknown()).optional()
+        .describe('Specialist JSON payload for create (name, role, duty, execution: { machineId, directory, agent?, model?, effort?, permissionMode?, allowedMarketplaceItemIds?, systemInstructions? }, triggers?, delivery?, audience?, ...) or partial patch for update.'),
+    add_item_ids: z.array(z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/)).max(40).optional()
+        .describe('Capability/Skill/MCP item IDs to add to execution.allowedMarketplaceItemIds for action="update_capabilities" (deduped).'),
+    remove_item_ids: z.array(z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/)).max(40).optional()
+        .describe('Capability/Skill/MCP item IDs to remove from execution.allowedMarketplaceItemIds for action="update_capabilities".'),
+    set_item_ids: z.array(z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/)).max(40).optional()
+        .describe('Full replacement array for execution.allowedMarketplaceItemIds in action="update_capabilities" (empty array inherits host bundle; cannot be combined with add_item_ids/remove_item_ids).'),
+};
+
 export const listPublishedFilesSchema = {
     limit: z.number().int().min(1).max(100).optional()
         .describe('Maximum number of saved files to return (default 20, max 100).'),
@@ -544,6 +570,11 @@ export const YULOR_PLATFORM_TOOL_DEFS: Record<
         title: 'Admin: Manage Team Member Capabilities & Blind Secrets',
         description: 'Administrator-only tool to list team members, inspect per-member managed capabilities/secret slots, grant or revoke admin-gated capabilities (such as host desktop control `yulor-desktop` or enterprise MCPs), and provision write-only blind encrypted secrets (never echoes plaintext).',
         inputSchema: adminManageMembersSchema,
+    },
+    admin_manage_specialists: {
+        title: 'Admin: Manage Team Digital Specialists (数字专员)',
+        description: 'Administrator-only tool to list, inspect, create, edit, delete, or trigger scheduled runs for team Digital Specialists (数字专员) directly from chat. Use action="options" to look up valid machines, members, departments, and marketplace item IDs (Skills/MCPs/Workflows/Contexts), action="update_capabilities" to cleanly add/remove/replace a specialist\'s allowed Skills & MCPs (`allowedMarketplaceItemIds`) with a before/after diff, or action="update" to patch name, role, duty, model, effort, permissionMode, systemInstructions, triggers, delivery, or audience.',
+        inputSchema: adminManageSpecialistsSchema,
     },
     list_published_files: {
         title: 'List Published Saved Files',

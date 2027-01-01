@@ -334,11 +334,13 @@ describe('marketplaceRuntime 3-engine injection & proxy isolation', () => {
         expect(adminPromptBlock).toContain('Current Actor Role: Administrator / Host Owner');
         expect(adminPromptBlock).toContain('admin_manage_marketplace');
         expect(adminPromptBlock).toContain('admin_manage_members');
+        expect(adminPromptBlock).toContain('admin_manage_specialists');
 
         const memberPromptBlock = renderMarketplaceCatalogPromptBlock(bundleWithDesktop, { actorRole: 'member', actorUsername: 'bob' });
         expect(memberPromptBlock).toContain('Current Actor Role: Team Member (`bob`)');
         expect(memberPromptBlock).toContain('spawn_worker');
         expect(memberPromptBlock).not.toContain('admin_manage_marketplace');
+        expect(memberPromptBlock).not.toContain('admin_manage_specialists');
 
         const rt = await startSharedAccountPolicyRuntime({
             accountId: 'acct_member_cu',
