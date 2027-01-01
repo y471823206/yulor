@@ -97,6 +97,14 @@ function resolveDefaultWorkbenchUpstream(): string {
     return (process.env.STARHUB_WORKBENCH_UPSTREAM?.trim() || '').replace(/\/+$/, '');
 }
 
+function allowSameOriginFrame(reply: FastifyReply): void {
+    reply.header('X-Frame-Options', 'SAMEORIGIN');
+    reply.header(
+        'Content-Security-Policy',
+        "default-src 'self' 'unsafe-inline' 'unsafe-eval' data: blob: https: http: ws: wss:; frame-ancestors 'self'",
+    );
+}
+
 function renderStatusHtml(title: string, description: string, showRetry = false): string {
     const retryBtn = showRetry
         ? '<button onclick="location.reload()" style="margin-top:18px;padding:9px 20px;border-radius:10px;border:1px solid rgba(148,163,184,.35);background:#0f172a;color:#f8fafc;cursor:pointer;font-size:14px;">重新连接</button>'
@@ -252,6 +260,7 @@ export function registerStarhubPortalRoutes(
     });
 
     app.get('/starhub-site/*', async (req, reply) => {
+        allowSameOriginFrame(reply);
         const wildcard = ((req.params as Record<string, string>)['*'] ?? '').trim();
         return servePersonalSite(req, reply, wildcard);
     });
@@ -263,6 +272,9 @@ export function registerStarhubPortalRoutes(
         upstreamPath: string,
         htmlResponse: boolean,
     ) {
+        if (htmlResponse) {
+            allowSameOriginFrame(reply);
+        }
         const admin = await requireAdmin(req, reply, {
             htmlResponse,
             requireSameOriginOnMutate: true,
@@ -327,9 +339,12 @@ export function registerStarhubPortalRoutes(
             reply.code(upstreamRes.status);
             upstreamRes.headers.forEach((value, key) => {
                 const lower = key.toLowerCase();
-                if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-encoding') return;
+                if (HOP_BY_HOP_HEADERS.has(lower) || lower === 'content-encoding' || lower === 'x-frame-options' || lower === 'content-security-policy') return;
                 reply.header(key, value);
             });
+            if (htmlResponse) {
+                allowSameOriginFrame(reply);
+            }
             reply.header('Cache-Control', 'no-store');
 
             const arrayBuf = await upstreamRes.arrayBuffer();
