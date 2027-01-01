@@ -59,7 +59,7 @@ async function resolveSpecialistFromRoster(
     if (id) {
         const found = list.find((s) => s.id === id);
         if (!found) {
-            return { ok: false, error: `Digital Specialist "${id}" not found.` };
+            return { ok: false, error: `AI Partner "${id}" not found.` };
         }
         return { ok: true, specialist: found };
     }
@@ -77,7 +77,7 @@ async function resolveSpecialistFromRoster(
     }
     if (exact.length > 1) {
         const matches = exact.map((s) => `${s.name ?? s.id} (${s.id})`).join(', ');
-        return { ok: false, error: `Multiple Digital Specialists matched "${query}": ${matches}. Specify specialist_id.` };
+        return { ok: false, error: `Multiple AI Partners matched "${query}": ${matches}. Specify specialist_id.` };
     }
 
     const partial = list.filter((s) =>
@@ -88,10 +88,10 @@ async function resolveSpecialistFromRoster(
     }
     if (partial.length > 1) {
         const matches = partial.map((s) => `${s.name ?? s.id} (${s.id})`).join(', ');
-        return { ok: false, error: `Multiple Digital Specialists matched "${query}": ${matches}. Specify specialist_id.` };
+        return { ok: false, error: `Multiple AI Partners matched "${query}": ${matches}. Specify specialist_id.` };
     }
 
-    return { ok: false, error: `No Digital Specialist matched "${query}". Call action="list" to inspect available specialists.` };
+    return { ok: false, error: `No AI Partner matched "${query}". Call action="list" to inspect available AI Partners.` };
 }
 
 export async function executeAdminManageSpecialists(
@@ -109,7 +109,7 @@ export async function executeAdminManageSpecialists(
     const blocked = helpers.assertAdminGovernance(port, 'admin_manage_specialists');
     if (blocked) return blocked;
     if (process.env.LMC_SPECIALIST_ID?.trim()) {
-        return { isError: true, text: 'Refused: a running Digital Specialist session cannot manage Digital Specialists.' };
+        return { isError: true, text: 'Refused: a running AI Partner session cannot manage AI Partners.' };
     }
 
     try {

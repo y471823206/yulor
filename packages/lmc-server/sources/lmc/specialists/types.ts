@@ -66,6 +66,68 @@ export const MAX_DELIVERABLES_PER_RUN = 10;
 export const MAX_APPROVAL_HISTORY = 10;
 export const MAX_APPROVERS_PER_SPECIALIST = 8;
 export const MAX_ALLOWED_ITEMS_PER_SPECIALIST = 40;
+export const MAX_PARTNER_MEMORIES = 100;
+export const MAX_PARTNER_DOC_CHARS = 30000;
+
+export const PARTNER_CERTIFICATION_STATUSES = ['uncertified', 'probation', 'certified'] as const;
+export type PartnerCertificationStatus = (typeof PARTNER_CERTIFICATION_STATUSES)[number];
+
+export const PARTNER_GRADES = ['S', 'A+', 'A', 'B+', 'B', 'C'] as const;
+export type PartnerGrade = (typeof PARTNER_GRADES)[number];
+
+export interface PartnerMemoryEntry {
+    id: string;
+    text: string;
+    createdAt: number;
+}
+
+export interface PartnerExamSummary {
+    title: string;
+    method?: string;
+    withoutPartnerVerdict?: string;
+    withPartnerVerdict?: string;
+    highlights?: string[];
+}
+
+export interface PartnerCertification {
+    status: PartnerCertificationStatus;
+    partnerNo?: string;
+    grade?: PartnerGrade;
+    gradeLabel?: string;
+    gradeNote?: string;
+    ownerVerdict?: string;
+    certifiedAt?: string;
+    reportUrl?: string;
+    exam?: PartnerExamSummary | null;
+}
+
+export interface PartnerProfile {
+    /** Dossier origin identifier (e.g. starhub-sync / whyai-multi-turn-live / manual). */
+    source?: string;
+    /** Motto / epigraph shown on the Partner Dossier & Certification card. */
+    epigraph?: string;
+    /** Signature one-line slogan. */
+    slogan?: string;
+    /** Full SOUL / persona markdown (mirrors StarHub SOUL.md). */
+    soul?: string;
+    /** Full Golden One-Pager markdown (mirrors StarHub golden-page.md). */
+    goldenPage?: string;
+    /** Persistent habit & preference memory entries (mirrors StarHub memory.json). */
+    memories?: PartnerMemoryEntry[];
+    /** Onboarding certification & blind-exam dossier (mirrors StarHub onboarding-dossier.json). */
+    certification?: PartnerCertification | null;
+}
+
+export interface PartnerSummary {
+    partnerNo?: string;
+    slogan?: string;
+    certificationStatus?: PartnerCertificationStatus;
+    grade?: PartnerGrade;
+    gradeLabel?: string;
+    hasSoul: boolean;
+    hasGoldenPage: boolean;
+    memoryCount: number;
+}
 
 export const DEFAULT_SPECIALIST_WEBHOOK_TEMPLATE = [
     '收到外部业务事件（{{provider}} · {{event}}）：',
@@ -179,6 +241,8 @@ export interface DigitalSpecialist {
         externalScheduleLabel?: string | null;
     };
     delivery: SpecialistDeliveryConfig;
+    /** Optional AI Partner built-in dossier: SOUL, Golden One-Pager, persistent memories, and onboarding certification. */
+    partner?: PartnerProfile | null;
     createdAt: number;
     updatedAt: number;
     createdBy: string;
@@ -302,6 +366,7 @@ export interface ClientDigitalSpecialist {
         externalScheduleLabel?: string | null;
     };
     delivery: SpecialistDeliveryConfig;
+    partner?: PartnerProfile | null;
     stats: SpecialistStats;
     canDispatch: boolean;
     canApprove: boolean;
@@ -365,6 +430,7 @@ export interface LiveReadingRoomSpecialist {
     lastRunAt: number | null;
     lastSummary: string | null;
     latestDeliverable: SpecialistDeliverable | null;
+    partnerSummary?: PartnerSummary;
 }
 
 export const SpecialistScheduleInputSchema = z.object({
@@ -393,6 +459,49 @@ export const SpecialistExecutionInputSchema = z.object({
     systemInstructions: z.string().trim().max(3000).default(''),
 });
 
+export const PartnerMemoryEntryInputSchema = z.object({
+    id: z.string().trim().min(1).max(64).optional(),
+    text: z.string().trim().min(1).max(600),
+    createdAt: z.number().int().positive().optional(),
+});
+
+export const PartnerExamSummaryInputSchema = z.object({
+    title: z.string().trim().min(1).max(200),
+    method: z.string().trim().max(500).optional(),
+    withoutPartnerVerdict: z.string().trim().max(800).optional(),
+    withPartnerVerdict: z.string().trim().max(800).optional(),
+    highlights: z.array(z.string().trim().min(1).max(240)).max(8).optional(),
+});
+
+export const PartnerCertificationInputSchema = z.object({
+    status: z.enum(PARTNER_CERTIFICATION_STATUSES).default('uncertified'),
+    partnerNo: z.string().trim().max(24).optional(),
+    grade: z.enum(PARTNER_GRADES).optional(),
+    gradeLabel: z.string().trim().max(48).optional(),
+    gradeNote: z.string().trim().max(1000).optional(),
+    ownerVerdict: z.string().trim().max(300).optional(),
+    certifiedAt: z.string().trim().max(32).optional(),
+    reportUrl: z.string().trim().max(1000).refine(
+        (v) => !v || v.startsWith('/') || isSafeDeliverableUrl(v),
+        { message: '考评报告链接必须是安全的 http(s) 地址或站内路径' },
+    ).optional(),
+    exam: PartnerExamSummaryInputSchema.nullable().optional(),
+});
+
+export const PartnerProfileInputSchema = z.object({
+    source: z.string().trim().max(80).optional(),
+    epigraph: z.string().trim().max(240).optional(),
+    slogan: z.string().trim().max(120).optional(),
+    soul: z.string().trim().max(MAX_PARTNER_DOC_CHARS).optional(),
+    goldenPage: z.string().trim().max(MAX_PARTNER_DOC_CHARS).optional(),
+    memories: z.array(PartnerMemoryEntryInputSchema).max(MAX_PARTNER_MEMORIES).optional(),
+    certification: PartnerCertificationInputSchema.nullable().optional(),
+});
+
+export const PartnerMemoryCreateInputSchema = z.object({
+    text: z.string().trim().min(1).max(600),
+});
+
 export const SpecialistCreateInputSchema = z.object({
     slug: z.string().trim().regex(SPECIALIST_SLUG_RE).optional(),
     name: z.string().trim().min(2).max(48),
@@ -417,6 +526,7 @@ export const SpecialistCreateInputSchema = z.object({
         showInReadingRoom: z.boolean().default(true),
         notifyOwnerOnComplete: z.boolean().default(false),
     }).default({ showInReadingRoom: true, notifyOwnerOnComplete: false }),
+    partner: PartnerProfileInputSchema.nullable().optional(),
 }).superRefine((val, ctx) => {
     if (val.accessScope === 'public' && val.audience?.mode === 'targeted') {
         ctx.addIssue({
@@ -457,6 +567,7 @@ export const SpecialistUpdateInputSchema = z.object({
         showInReadingRoom: z.boolean().optional(),
         notifyOwnerOnComplete: z.boolean().optional(),
     }).optional(),
+    partner: PartnerProfileInputSchema.nullable().optional(),
     rotateWebhookSecret: z.boolean().optional(),
 }).superRefine((val, ctx) => {
     if (val.accessScope === 'public' && val.audience?.mode === 'targeted') {

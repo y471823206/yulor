@@ -54,7 +54,7 @@ function strictBotScope(meta: unknown): 'dm' | 'group' | null {
     return botScopeFromSessionMetadata(meta)?.botMode ?? 'group';
 }
 
-/** A member's own conversation: not a group session, not a delegated worker, not a digital specialist run, not a Reading Room quick-ask or confidential session, not a hidden side chat. */
+/** A member's own conversation: not a group session, not a delegated worker, not a AI Partner run, not a Reading Room quick-ask or confidential session, not a hidden side chat. */
 function isContinuableMeta(meta: SessionMeta | null): meta is SessionMeta {
     const quickAsk = meta && typeof meta.loungeQuickAsk === 'object' && meta.loungeQuickAsk && !Array.isArray(meta.loungeQuickAsk)
         ? (meta.loungeQuickAsk as Record<string, unknown>).mode === 'quick_ask'
@@ -332,7 +332,7 @@ export function createDingtalkBotBackend(deps: {
             if (!session || (run && run.accountId !== accountId)) throw new AccessError(404, 'not_found', '这个会话不存在，或不属于你的账号。');
             const meta = await readMetadata(accountId, session);
             if (!isContinuableMeta(meta)) throw new AccessError(403, 'session_not_attachable', '这个会话不能在单聊中续接。');
-            if (specialistStore.isSpecialistSession(sessionId)) throw new AccessError(403, 'session_not_attachable', '数字专员任务会话不支持在单聊中续接。');
+            if (specialistStore.isSpecialistSession(sessionId)) throw new AccessError(403, 'session_not_attachable', 'AI Partner任务会话不支持在单聊中续接。');
             const engine = sessionEngine(meta, run?.engine);
             if (!engine || !(await interactiveEngines(accountId)).includes(engine)) {
                 throw new AccessError(403, 'engine_forbidden', '你的账号当前不能使用这个会话的引擎。');

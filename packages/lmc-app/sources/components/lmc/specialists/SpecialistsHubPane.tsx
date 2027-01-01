@@ -22,6 +22,7 @@ import { showToast } from '../Toast';
 import { CyberEmployeeAvatarWithBadge, openCyberEmployeeBadge } from './CyberEmployeeBadgeCard';
 import { badgeOfSpecialist, type BadgeTone } from './cyberBadgeModel';
 import { deliverableIcon, openDeliverable, openRunSession } from './openDeliverable';
+import { certificationStatusView, openPartnerDossier } from './PartnerDossierDialog';
 import { openSpecialistDispatch } from './SpecialistDispatchDialog';
 import { openSpecialistEditor } from './SpecialistEditorDialog';
 import { staffNumber } from '@/utils/lmc/cyberBadge';
@@ -79,7 +80,16 @@ function RosterCard({ specialist, half, defaultTemplate, onRun, onLedger }: { sp
     const scope = specialistAccessScope(specialist);
     const isExclusive = scope === 'exclusive';
     const canOrder = specialist.triggers.manualEnabled && specialist.canDispatch;
+    const partner = specialist.partner ?? null;
+    const cert = partner?.certification ?? null;
+    const certView = cert ? certificationStatusView(cert.status) : null;
+    const partnerNoLabel = cert?.partnerNo || `NO.${staffNumber(specialist.id, specialist.badgeNumber)}`;
+    const hasSoul = Boolean(partner?.soul?.trim());
+    const hasGoldenPage = Boolean(partner?.goldenPage?.trim());
+    const memoryCount = partner?.memories?.length ?? 0;
     const showBadge = () => openCyberEmployeeBadge(badgeOfSpecialist(specialist, { tone: state.tone, label: state.label }, triggers), canOrder ? { label: t('lmc.specialists.dispatch'), icon: 'paper-plane-outline', onPress: () => openSpecialistDispatch(specialist, onRun) } : null);
+    const showDossier = (initialTab: 'certification' | 'soul' | 'goldenPage' | 'memories' = 'certification') =>
+        openPartnerDossier(specialist, { initialTab, onOpenBadge: showBadge });
 
     const runNow = async () => {
         if (busy) return;
@@ -132,11 +142,17 @@ function RosterCard({ specialist, half, defaultTemplate, onRun, onLedger }: { sp
                             })}
                         >
                             <Ionicons name="id-card-outline" size={11} color={colors.brandInk} />
-                            <Text style={{ fontSize: 10, lineHeight: 14, color: theme.colors.textSecondary, ...Typography.mono('semiBold') }}>{`NO.${staffNumber(specialist.id, specialist.badgeNumber)}`}</Text>
+                            <Text style={{ fontSize: 10, lineHeight: 14, color: theme.colors.textSecondary, ...Typography.mono('semiBold') }}>{partnerNoLabel}</Text>
                         </Pressable>
                     </View>
                     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
                         <MissionBadge label={specialist.role} tone="neutral" />
+                        {certView ? (
+                            <MissionBadge
+                                label={cert?.grade ? `${cert.grade} · ${certView.label}` : certView.label}
+                                tone={certView.tone}
+                            />
+                        ) : null}
                         <MissionBadge
                             testID={`specialist-scope-${specialist.id}`}
                             label={isExclusive ? t('lmc.specialists.scopeExclusive') : t('lmc.specialists.scopePublic')}
@@ -150,6 +166,49 @@ function RosterCard({ specialist, half, defaultTemplate, onRun, onLedger }: { sp
                 </View>
             </View>
             <Text style={{ ...uiFont.bodySm, lineHeight: 21, color: theme.colors.text, ...Typography.default() }}>{specialist.duty}</Text>
+            {partner?.slogan ? (
+                <Text style={{ ...uiFont.caption, color: colors.brandInk, ...Typography.default('semiBold') }}>「{partner.slogan}」</Text>
+            ) : null}
+            <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
+                <Pressable
+                    testID={`specialist-dossier-${specialist.id}`}
+                    accessibilityRole="button"
+                    accessibilityLabel={t('lmc.specialists.openDossier')}
+                    onPress={() => showDossier('certification')}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: uiRadius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.subtle, opacity: pressed ? 0.72 : 1 })}
+                >
+                    <Ionicons name="ribbon-outline" size={12} color={colors.brandInk} />
+                    <Text style={{ ...uiFont.micro, color: theme.colors.text, ...Typography.default('semiBold') }}>{t('lmc.specialists.tabCertification')}</Text>
+                </Pressable>
+                {hasSoul ? (
+                    <Pressable
+                        accessibilityRole="button"
+                        onPress={() => showDossier('soul')}
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: uiRadius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.subtle, opacity: pressed ? 0.72 : 1 })}
+                    >
+                        <Ionicons name="sparkles-outline" size={12} color={theme.colors.textSecondary} />
+                        <Text style={{ ...uiFont.micro, color: theme.colors.text, ...Typography.default() }}>SOUL</Text>
+                    </Pressable>
+                ) : null}
+                {hasGoldenPage ? (
+                    <Pressable
+                        accessibilityRole="button"
+                        onPress={() => showDossier('goldenPage')}
+                        style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: uiRadius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.subtle, opacity: pressed ? 0.72 : 1 })}
+                    >
+                        <Ionicons name="document-text-outline" size={12} color={theme.colors.textSecondary} />
+                        <Text style={{ ...uiFont.micro, color: theme.colors.text, ...Typography.default() }}>{t('lmc.specialists.tabGoldenPage')}</Text>
+                    </Pressable>
+                ) : null}
+                <Pressable
+                    accessibilityRole="button"
+                    onPress={() => showDossier('memories')}
+                    style={({ pressed }) => ({ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 8, paddingVertical: 3, borderRadius: uiRadius.pill, borderWidth: 1, borderColor: colors.border, backgroundColor: colors.subtle, opacity: pressed ? 0.72 : 1 })}
+                >
+                    <Ionicons name="book-outline" size={12} color={theme.colors.textSecondary} />
+                    <Text style={{ ...uiFont.micro, color: theme.colors.text, ...Typography.default() }}>{`${t('lmc.specialists.tabMemories')} (${memoryCount})`}</Text>
+                </Pressable>
+            </View>
             <View style={{ flexDirection: 'row', flexWrap: 'wrap', columnGap: 14, rowGap: 6 }}>
                 <Fact icon="person-circle-outline">{t('lmc.specialists.ownedBy', { name: specialist.ownerName })}</Fact>
                 {isExclusive ? <Fact icon="lock-closed-outline">{exclusiveScopeSummary(specialist)}</Fact> : null}

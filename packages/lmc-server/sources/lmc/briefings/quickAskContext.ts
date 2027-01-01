@@ -36,7 +36,7 @@ export interface BuildQuickAskContextInput {
     sharedKnowledgeOverview?: SharedKnowledgeOverview | null;
     /** Optional bounded search against shared-knowledge store (executives/admins only). */
     querySharedKnowledge?: (q: string, limit: number) => Promise<SharedKnowledgeQueryResult | null>;
-    /** Live digital specialists (executives/admins only). */
+    /** Live AI Partners (executives/admins only). */
     liveSpecialists?: readonly LiveReadingRoomSpecialist[];
     /** Hydrated executive home summary (efficiency, subscription leverage, servers & projects). */
     executiveHome?: ClientExecutiveHomeConfig | null;
@@ -338,7 +338,7 @@ export async function buildQuickAskContextPack(input: BuildQuickAskContextInput)
         }
     }
 
-    // 6. Live Digital Specialists (executives/admins only).
+    // 6. Live AI Partners (executives/admins only).
     if (isExecutive && input.liveSpecialists && input.liveSpecialists.length > 0) {
         const rankedSpecialists = [...input.liveSpecialists]
             .map((s) => ({
@@ -349,7 +349,7 @@ export async function buildQuickAskContextPack(input: BuildQuickAskContextInput)
             .slice(0, 4)
             .map(({ s }) => s);
         if (rankedSpecialists.length > 0) {
-            sections.push(`### 在岗数字专员实况\n${rankedSpecialists.map(formatSpecialistLine).join('\n')}`);
+            sections.push(`### 在岗AI Partner实况\n${rankedSpecialists.map(formatSpecialistLine).join('\n')}`);
             sourcesUsed.push('specialists');
             evidenceCount += rankedSpecialists.length;
         }

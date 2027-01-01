@@ -131,7 +131,9 @@ export const CyberEmployeeBadgeCard = React.memo(function CyberEmployeeBadgeCard
                             ? <Image testID="cyber-badge-picture" source={{ uri: picture.src }} accessibilityLabel={badge.name} style={{ width: portrait, height: portrait }} />
                             : <DrawnPortrait id={badge.id} size={portrait} />}
                         <View style={{ position: 'absolute', right: 6, bottom: 6, paddingHorizontal: 7, paddingVertical: 2, borderRadius: 7, backgroundColor: 'rgba(14,16,22,.86)' }}>
-                            <Text style={{ fontSize: 10, lineHeight: 14, letterSpacing: 0.3, color: '#FFFFFF', ...Typography.default('semiBold') }}>OFFICIAL AI</Text>
+                            <Text style={{ fontSize: 10, lineHeight: 14, letterSpacing: 0.3, color: '#FFFFFF', ...Typography.default('semiBold') }}>
+                                {badge.certificationStatus === 'certified' ? 'CERTIFIED AI' : 'AI PARTNER'}
+                            </Text>
                         </View>
                     </View>
                 </View>
@@ -194,7 +196,7 @@ export const CyberEmployeeBadgeCard = React.memo(function CyberEmployeeBadgeCard
                     <View style={{ width: 1, backgroundColor: p.insetEdge }} />
                     <View style={{ flexShrink: 0, paddingLeft: narrow ? 10 : 14 }}>
                         <Text numberOfLines={1} style={small}>{t('lmc.staffBadge.staffId')}</Text>
-                        <Text testID="cyber-badge-number" style={{ fontSize: narrow ? 16 : 20, lineHeight: 24, color: p.accent, ...Typography.mono('semiBold') }}>{`NO.${number}`}</Text>
+                        <Text testID="cyber-badge-number" style={{ fontSize: narrow ? 16 : 20, lineHeight: 24, color: p.accent, ...Typography.mono('semiBold') }}>{badge.partnerNo || `NO.${number}`}</Text>
                     </View>
                 </View>
                 <View style={{ flexGrow: 1, gap: compact ? 4 : 6 }}>

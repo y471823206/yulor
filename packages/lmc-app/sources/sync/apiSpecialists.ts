@@ -112,6 +112,58 @@ export interface SpecialistExecution {
 
 export type SpecialistAccessScope = 'public' | 'exclusive';
 
+export const PARTNER_CERTIFICATION_STATUSES = ['uncertified', 'probation', 'certified'] as const;
+export type PartnerCertificationStatus = (typeof PARTNER_CERTIFICATION_STATUSES)[number];
+export const PARTNER_GRADES = ['S', 'A+', 'A', 'B+', 'B', 'C'] as const;
+export type PartnerGrade = (typeof PARTNER_GRADES)[number];
+
+export interface PartnerMemoryEntry {
+    id: string;
+    text: string;
+    createdAt: number;
+}
+
+export interface PartnerExamSummary {
+    title: string;
+    method?: string;
+    withoutPartnerVerdict?: string;
+    withPartnerVerdict?: string;
+    highlights?: string[];
+}
+
+export interface PartnerCertification {
+    status: PartnerCertificationStatus;
+    partnerNo?: string;
+    grade?: PartnerGrade;
+    gradeLabel?: string;
+    gradeNote?: string;
+    ownerVerdict?: string;
+    certifiedAt?: string;
+    reportUrl?: string;
+    exam?: PartnerExamSummary | null;
+}
+
+export interface PartnerProfile {
+    source?: string;
+    epigraph?: string;
+    slogan?: string;
+    soul?: string;
+    goldenPage?: string;
+    memories?: PartnerMemoryEntry[];
+    certification?: PartnerCertification | null;
+}
+
+export interface PartnerSummary {
+    partnerNo?: string;
+    slogan?: string;
+    certificationStatus?: PartnerCertificationStatus;
+    grade?: PartnerGrade;
+    gradeLabel?: string;
+    hasSoul: boolean;
+    hasGoldenPage: boolean;
+    memoryCount: number;
+}
+
 export interface DigitalSpecialist {
     id: string;
     badgeNumber?: number;
@@ -134,6 +186,7 @@ export interface DigitalSpecialist {
     execution: SpecialistExecution;
     triggers: { manualEnabled: boolean; schedule: SpecialistSchedule | null; webhook: SpecialistWebhook | null; externalScheduleLabel?: string | null };
     delivery: { showInReadingRoom: boolean; notifyOwnerOnComplete: boolean };
+    partner?: PartnerProfile | null;
     stats: SpecialistStats;
     canDispatch: boolean;
     canApprove: boolean;
@@ -163,6 +216,7 @@ export interface LiveReadingRoomSpecialist {
     lastRunAt: number | null;
     lastSummary: string | null;
     latestDeliverable: SpecialistDeliverable | null;
+    partnerSummary?: PartnerSummary;
 }
 
 export interface SpecialistsResponse {
@@ -204,6 +258,7 @@ export interface SpecialistInput {
         webhook: { enabled: boolean; provider: SpecialistWebhookProvider; promptTemplate?: string } | null;
     };
     delivery: DigitalSpecialist['delivery'];
+    partner?: PartnerProfile | null;
 }
 export type SpecialistPatch = Partial<SpecialistInput> & { rotateWebhookSecret?: boolean };
 /** `webhookSecret` comes once, right after it was made, and never again. */
@@ -214,6 +269,7 @@ export const SPECIALIST_LIMITS = {
     title: 120, prompt: 4_000, context: 600, note: 600,
     name: 48, role: 48, duty: 120, description: 800, directory: 500, model: 120, instructions: 3_000, cron: 120,
     approvers: 8, items: 40, runs: 150,
+    partnerDoc: 30_000, partnerMemory: 600, partnerSlogan: 120, partnerEpigraph: 240, partnerSource: 80,
 } as const;
 
 const BASE = '/v1/lmc/specialists';
@@ -247,6 +303,10 @@ export const patchSpecialist = (specialistId: string, patch: SpecialistPatch) =>
 export const deleteSpecialistRequest = (specialistId: string) => accountRequest<{ ok: boolean }>(`${BASE}/admin/${id(specialistId)}`, { method: 'DELETE' });
 export const postSpecialistScheduleNow = (specialistId: string) =>
     accountRequest<{ ok: boolean; run: SpecialistRun }>(`${BASE}/admin/${id(specialistId)}/run-schedule-now`, slow({ method: 'POST' }));
+export const postPartnerMemory = (specialistId: string, text: string) =>
+    accountRequest<{ entry: PartnerMemoryEntry; memories: PartnerMemoryEntry[] }>(`${BASE}/${id(specialistId)}/memories`, json('POST', { text }));
+export const deletePartnerMemoryRequest = (specialistId: string, memoryId: string) =>
+    accountRequest<{ removed: boolean; memories: PartnerMemoryEntry[] }>(`${BASE}/${id(specialistId)}/memories/${id(memoryId)}`, { method: 'DELETE' });
 
 // ---------------------------------------------------------------------------
 // Store
@@ -424,6 +484,23 @@ export const saveSpecialist = (specialistId: string | null, input: SpecialistPat
     write(() => (specialistId ? patchSpecialist(specialistId, input) : postSpecialist(input as SpecialistInput)), (result) => putSpecialist(result.specialist));
 export const removeSpecialist = (specialistId: string) =>
     write(() => deleteSpecialistRequest(specialistId), () => setState({ specialists: getState().specialists.filter((item) => item.id !== specialistId) }));
+
+const updateSpecialistMemories = (specialistId: string, memories: PartnerMemoryEntry[]) => {
+    const specialists = getState().specialists;
+    setState({
+        specialists: specialists.map((item) =>
+            item.id === specialistId
+                ? { ...item, partner: { ...(item.partner ?? {}), memories } }
+                : item,
+        ),
+    });
+};
+
+export const addPartnerMemoryEntry = (specialistId: string, text: string) =>
+    write(() => postPartnerMemory(specialistId, text), (result) => updateSpecialistMemories(specialistId, result.memories));
+
+export const removePartnerMemoryEntry = (specialistId: string, memoryId: string) =>
+    write(() => deletePartnerMemoryRequest(specialistId, memoryId), (result) => updateSpecialistMemories(specialistId, result.memories));
 
 const realtimeListeners = new Set<() => void>();
 /** For whoever shows specialists without holding the whole ledger, such as a chat's collaborators. */

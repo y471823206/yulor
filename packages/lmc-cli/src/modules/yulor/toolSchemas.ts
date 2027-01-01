@@ -363,13 +363,13 @@ export const adminManageSpecialistsSchema = {
         'update_capabilities',
         'delete',
         'run_schedule_now',
-    ]).describe('Admin-only Digital Specialist (数字专员) management: list all specialists, get one by specialist_id or query (name/slug), list selectable options (machines, members, departments, marketplaceItems), create, update any config fields, update_capabilities (incrementally add/remove or replace execution.allowedMarketplaceItemIds), delete, or run_schedule_now.'),
+    ]).describe('Admin-only AI Partner management: list all AI Partners, get one by specialist_id or query (name/slug), list selectable options (machines, members, departments, marketplaceItems), create, update any config or built-in dossier fields (`partner`: soul, goldenPage, memories, certification, slogan, epigraph, source), update_capabilities (incrementally add/remove or replace execution.allowedMarketplaceItemIds), delete, or run_schedule_now.'),
     specialist_id: z.string().regex(/^sp_[a-z0-9]{8,24}$/).optional()
-        .describe('Target Digital Specialist ID (`sp_*`). Required for delete; optional for get/update/update_capabilities/run_schedule_now if query uniquely matches a specialist name or slug.'),
+        .describe('Target AI Partner ID (`sp_*`). Required for delete; optional for get/update/update_capabilities/run_schedule_now if query uniquely matches an AI Partner name or slug.'),
     query: z.string().trim().min(1).max(80).optional()
-        .describe('Optional specialist name or slug to resolve when specialist_id is omitted (for get/update/update_capabilities/run_schedule_now).'),
+        .describe('Optional AI Partner name or slug to resolve when specialist_id is omitted (for get/update/update_capabilities/run_schedule_now).'),
     payload: z.record(z.string(), z.unknown()).optional()
-        .describe('Specialist JSON payload for create (name, role, duty, execution: { machineId, directory, agent?, model?, effort?, permissionMode?, allowedMarketplaceItemIds?, systemInstructions? }, triggers?, delivery?, audience?, ...) or partial patch for update.'),
+        .describe('AI Partner JSON payload for create (name, role, duty, execution: { machineId, directory, agent?, model?, effort?, permissionMode?, allowedMarketplaceItemIds?, systemInstructions? }, partner?: { source?, epigraph?, slogan?, soul?, goldenPage?, memories?, certification? }, triggers?, delivery?, audience?, ...) or partial patch for update.'),
     add_item_ids: z.array(z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/)).max(40).optional()
         .describe('Capability/Skill/MCP item IDs to add to execution.allowedMarketplaceItemIds for action="update_capabilities" (deduped).'),
     remove_item_ids: z.array(z.string().trim().regex(/^[A-Za-z0-9._-]{1,64}$/)).max(40).optional()
@@ -572,8 +572,8 @@ export const YULOR_PLATFORM_TOOL_DEFS: Record<
         inputSchema: adminManageMembersSchema,
     },
     admin_manage_specialists: {
-        title: 'Admin: Manage Team Digital Specialists (数字专员)',
-        description: 'Administrator-only tool to list, inspect, create, edit, delete, or trigger scheduled runs for team Digital Specialists (数字专员) directly from chat. Use action="options" to look up valid machines, members, departments, and marketplace item IDs (Skills/MCPs/Workflows/Contexts), action="update_capabilities" to cleanly add/remove/replace a specialist\'s allowed Skills & MCPs (`allowedMarketplaceItemIds`) with a before/after diff, or action="update" to patch name, role, duty, model, effort, permissionMode, systemInstructions, triggers, delivery, or audience.',
+        title: 'Admin: Manage Team AI Partners',
+        description: 'Administrator-only tool to list, inspect, create, edit, delete, or trigger scheduled runs for team AI Partners directly from chat. Use action="options" to look up valid machines, members, departments, and marketplace item IDs (Skills/MCPs/Workflows/Contexts), action="update_capabilities" to cleanly add/remove/replace an AI Partner\'s allowed Skills & MCPs (`allowedMarketplaceItemIds`) with a before/after diff, or action="update" to patch name, role, duty, partner dossier (`soul`, `goldenPage`, `memories`, `certification`, `slogan`, `epigraph`, `source`), model, effort, permissionMode, systemInstructions, triggers, delivery, or audience.',
         inputSchema: adminManageSpecialistsSchema,
     },
     list_published_files: {
@@ -622,13 +622,13 @@ export const YULOR_PLATFORM_TOOL_DEFS: Record<
         },
     },
     team_specialist: {
-        title: 'Team Digital Specialists (Roster, Task Dispatch, Run Ledger & Approval Escalation)',
-        description: 'Interact with Yulor team Digital Specialists (数字专员): list authorized on-duty specialists & 7d stats (`action="list"`), browse the public run & deliverable ledger (`action="runs"`), inspect one run (`action="status"`), dispatch a structured task order to a specialist (`action="dispatch"`), OR — when executing as a bound specialist session — update progress (`action="report_progress"`), submit final summary & public deliverable links (`action="report_complete"`), report blocking failure (`action="report_fail"`), or escalate a decision point / risky operation to the human owner/approver (`action="request_approval"`). Approvals remain strictly human-controlled in Yulor Web.',
+        title: 'Team AI Partners (Roster, Task Dispatch, Run Ledger & Approval Escalation)',
+        description: 'Interact with Yulor team AI Partners: list authorized on-duty AI Partners & 7d stats (`action="list"`), browse the public run & deliverable ledger (`action="runs"`), inspect one run (`action="status"`), dispatch a structured task order to an AI Partner (`action="dispatch"`), OR — when executing as a bound AI Partner session — update progress (`action="report_progress"`), submit final summary & public deliverable links (`action="report_complete"`), report blocking failure (`action="report_fail"`), or escalate a decision point / risky operation to the human owner/approver (`action="request_approval"`). Approvals remain strictly human-controlled in Yulor Web.',
         inputSchema: {
             action: z.enum(['list', 'runs', 'status', 'dispatch', 'report_progress', 'report_complete', 'report_fail', 'request_approval'])
-                .describe('Operation: list (available specialists), runs (public deliverable & run ledger), status (single run detail), dispatch (submit task order to specialist_id), report_progress / report_complete / report_fail / request_approval (bound specialist session callbacks; run_id defaults to LMC_SPECIALIST_RUN_ID).'),
+                .describe('Operation: list (available AI Partners), runs (public deliverable & run ledger), status (single run detail), dispatch (submit task order to specialist_id), report_progress / report_complete / report_fail / request_approval (bound AI Partner session callbacks; run_id defaults to LMC_SPECIALIST_RUN_ID).'),
             specialist_id: z.string().regex(/^sp_[a-z0-9]{8,24}$/).optional()
-                .describe('Target Digital Specialist ID (`sp_*`) for dispatch or filtering runs.'),
+                .describe('Target AI Partner ID (`sp_*`) for dispatch or filtering runs.'),
             run_id: z.string().regex(/^sr_[a-z0-9]{10,32}$/).optional()
                 .describe('Specialist run ID (`sr_*`) for status or bound session report actions (defaults to LMC_SPECIALIST_RUN_ID when inside a specialist run).'),
             status: z.enum(['queued', 'running', 'needs_approval', 'completed', 'failed', 'cancelled']).optional()

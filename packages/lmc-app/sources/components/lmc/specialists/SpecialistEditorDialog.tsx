@@ -12,9 +12,9 @@ import { Typography } from '@/constants/Typography';
 import { Modal } from '@/modal';
 import { useCurrentLmcAccount } from '@/sync/adminSharingOverview';
 import {
-    SPECIALIST_EFFORTS, SPECIALIST_ICONS, SPECIALIST_LIMITS, SPECIALIST_WEBHOOK_PROVIDERS, SPECIALIST_AGENTS,
+    PARTNER_CERTIFICATION_STATUSES, PARTNER_GRADES, SPECIALIST_EFFORTS, SPECIALIST_ICONS, SPECIALIST_LIMITS, SPECIALIST_WEBHOOK_PROVIDERS, SPECIALIST_AGENTS,
     fetchSpecialistAdminOptions, removeSpecialist, saveSpecialist,
-    type DigitalSpecialist, type SpecialistAdminOptions, type SpecialistEffort, type SpecialistPermissionMode, type SpecialistWebhookProvider,
+    type DigitalSpecialist, type PartnerCertificationStatus, type PartnerGrade, type SpecialistAdminOptions, type SpecialistEffort, type SpecialistPermissionMode, type SpecialistWebhookProvider,
 } from '@/sync/apiSpecialists';
 import { t } from '@/text';
 import { MissionButton, MissionField, MissionNotice, MissionSegmented } from '../missionUi';
@@ -330,6 +330,48 @@ export const SpecialistEditorDialog = React.memo(function SpecialistEditorDialog
                                     <MissionField testID="specialist-template" label={t('lmc.specialists.template')} hint={t('lmc.specialists.templateHint')} value={form.template} onChangeText={(template) => set({ template })} maxLength={SPECIALIST_LIMITS.prompt} multiline style={area(130)} />
                                 </View>
                             ) : null}
+                        </Section>
+
+                        <Section title={t('lmc.specialists.sectionPartner')} hint={t('lmc.specialists.sectionPartnerHint')}>
+                            {pair(
+                                <MissionField testID="specialist-partner-slogan" label="Slogan" placeholder={t('lmc.specialists.partnerSloganPlaceholder')} value={form.partnerSlogan} onChangeText={(partnerSlogan) => set({ partnerSlogan })} maxLength={SPECIALIST_LIMITS.partnerSlogan} />,
+                                <MissionField testID="specialist-partner-source" label={t('lmc.specialists.partnerSource')} placeholder="starhub-sync / manual" value={form.partnerSource} onChangeText={(partnerSource) => set({ partnerSource })} maxLength={SPECIALIST_LIMITS.partnerSource} autoCapitalize="none" autoCorrect={false} />,
+                            )}
+                            <MissionField testID="specialist-partner-epigraph" label={t('lmc.specialists.partnerEpigraph')} placeholder={t('lmc.specialists.partnerEpigraphPlaceholder')} value={form.partnerEpigraph} onChangeText={(partnerEpigraph) => set({ partnerEpigraph })} maxLength={SPECIALIST_LIMITS.partnerEpigraph} />
+                            <Labelled label={t('lmc.specialists.certStatusLabel')}>
+                                <MissionSegmented<PartnerCertificationStatus>
+                                    testID="specialist-partner-cert-status"
+                                    value={form.partnerCertStatus}
+                                    onChange={(partnerCertStatus) => set({ partnerCertStatus })}
+                                    options={PARTNER_CERTIFICATION_STATUSES.map((status) => ({
+                                        value: status,
+                                        label: status === 'certified' ? t('lmc.specialists.certCertified') : status === 'probation' ? t('lmc.specialists.certProbation') : t('lmc.specialists.certUncertified'),
+                                    }))}
+                                />
+                            </Labelled>
+                            {pair(
+                                <MissionField testID="specialist-partner-no" label={t('lmc.specialists.partnerNoLabel')} placeholder="NO.001" value={form.partnerNo} onChangeText={(partnerNo) => set({ partnerNo })} maxLength={24} autoCapitalize="characters" autoCorrect={false} />,
+                                <Labelled label={t('lmc.specialists.certGrade')}>
+                                    <MissionSegmented<PartnerGrade | ''>
+                                        testID="specialist-partner-grade"
+                                        fit
+                                        value={form.partnerGrade}
+                                        onChange={(partnerGrade) => set({ partnerGrade })}
+                                        options={[{ value: '' as const, label: '-' }, ...PARTNER_GRADES.map((grade) => ({ value: grade, label: grade }))]}
+                                    />
+                                </Labelled>,
+                            )}
+                            {pair(
+                                <MissionField testID="specialist-partner-grade-label" label={t('lmc.specialists.certGradeLabel')} placeholder={t('lmc.specialists.certGradeLabelPlaceholder')} value={form.partnerGradeLabel} onChangeText={(partnerGradeLabel) => set({ partnerGradeLabel })} maxLength={48} />,
+                                <MissionField testID="specialist-partner-certified-at" label={t('lmc.specialists.certDateLabel')} placeholder="2026-12-13" value={form.partnerCertifiedAt} onChangeText={(partnerCertifiedAt) => set({ partnerCertifiedAt })} maxLength={32} autoCapitalize="none" autoCorrect={false} />,
+                            )}
+                            {pair(
+                                <MissionField testID="specialist-partner-verdict" label={t('lmc.specialists.ownerVerdict')} value={form.partnerOwnerVerdict} onChangeText={(partnerOwnerVerdict) => set({ partnerOwnerVerdict })} maxLength={300} />,
+                                <MissionField testID="specialist-partner-report-url" label={t('lmc.specialists.certReportUrl')} placeholder="https://..." value={form.partnerReportUrl} onChangeText={(partnerReportUrl) => set({ partnerReportUrl })} maxLength={1000} autoCapitalize="none" autoCorrect={false} />,
+                            )}
+                            <MissionField testID="specialist-partner-grade-note" label={t('lmc.specialists.certGradeNote')} value={form.partnerGradeNote} onChangeText={(partnerGradeNote) => set({ partnerGradeNote })} maxLength={1000} multiline style={area(64)} />
+                            <MissionField testID="specialist-partner-soul" label={t('lmc.specialists.tabSoul')} placeholder={t('lmc.specialists.soulPlaceholder')} value={form.partnerSoul} onChangeText={(partnerSoul) => set({ partnerSoul })} maxLength={SPECIALIST_LIMITS.partnerDoc} multiline style={area(140)} />
+                            <MissionField testID="specialist-partner-golden" label={t('lmc.specialists.tabGoldenPage')} placeholder={t('lmc.specialists.goldenPagePlaceholder')} value={form.partnerGoldenPage} onChangeText={(partnerGoldenPage) => set({ partnerGoldenPage })} maxLength={SPECIALIST_LIMITS.partnerDoc} multiline style={area(140)} />
                         </Section>
 
                         <Section title={t('lmc.specialists.sectionDelivery')}>

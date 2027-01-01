@@ -18,8 +18,12 @@ import {
     MAX_APPROVAL_HISTORY,
     MAX_APPROVERS_PER_SPECIALIST,
     MAX_DELIVERABLES_PER_RUN,
+    MAX_PARTNER_DOC_CHARS,
+    MAX_PARTNER_MEMORIES,
     MAX_SPECIALIST_RUNS,
     MAX_SPECIALISTS,
+    PARTNER_CERTIFICATION_STATUSES,
+    PARTNER_GRADES,
     SPECIALIST_AGENTS,
     SPECIALIST_EFFORTS,
     SPECIALIST_ICONS,
@@ -33,6 +37,13 @@ import {
     isSafeDeliverableUrl,
     type DigitalSpecialist,
     type LiveReadingRoomSpecialist,
+    type PartnerCertification,
+    type PartnerCertificationStatus,
+    type PartnerExamSummary,
+    type PartnerGrade,
+    type PartnerMemoryEntry,
+    type PartnerProfile,
+    type PartnerSummary,
     type SpecialistAccessScope,
     type SpecialistAgent,
     type SpecialistApprovalRecord,
@@ -60,6 +71,169 @@ const VALID_ICONS = new Set<string>(SPECIALIST_ICONS);
 const VALID_AGENTS = new Set<string>(SPECIALIST_AGENTS);
 const VALID_EFFORTS = new Set<string>(SPECIALIST_EFFORTS);
 const VALID_PERMISSIONS = new Set<string>(SPECIALIST_PERMISSION_MODES);
+const VALID_CERT_STATUSES = new Set<string>(PARTNER_CERTIFICATION_STATUSES);
+const VALID_PARTNER_GRADES = new Set<string>(PARTNER_GRADES);
+
+function sanitizePartnerMemoryEntry(raw: unknown, fallbackNow: number): PartnerMemoryEntry | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const obj = raw as Record<string, unknown>;
+    const text = scrubSpecialistText(obj.text, 600, true);
+    if (!text) return null;
+    const id = typeof obj.id === 'string' && obj.id.trim()
+        ? obj.id.trim().slice(0, 64)
+        : `pm_${randomBytes(6).toString('hex')}`;
+    const createdAt = typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) && obj.createdAt > 0
+        ? Math.floor(obj.createdAt)
+        : fallbackNow;
+    return { id, text, createdAt };
+}
+
+function sanitizePartnerExam(raw: unknown): PartnerExamSummary | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const obj = raw as Record<string, unknown>;
+    const title = scrubSpecialistText(obj.title, 200, false);
+    if (!title) return null;
+    const method = scrubSpecialistText(obj.method, 500, true);
+    const withoutPartnerVerdict = scrubSpecialistText(obj.withoutPartnerVerdict, 800, true);
+    const withPartnerVerdict = scrubSpecialistText(obj.withPartnerVerdict, 800, true);
+    const highlights = Array.isArray(obj.highlights)
+        ? obj.highlights
+            .map((h) => scrubSpecialistText(h, 240, false))
+            .filter(Boolean)
+            .slice(0, 8)
+        : [];
+    return {
+        title,
+        ...(method ? { method } : {}),
+        ...(withoutPartnerVerdict ? { withoutPartnerVerdict } : {}),
+        ...(withPartnerVerdict ? { withPartnerVerdict } : {}),
+        ...(highlights.length > 0 ? { highlights } : {}),
+    };
+}
+
+function sanitizePartnerCertification(raw: unknown): PartnerCertification | null {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
+    const obj = raw as Record<string, unknown>;
+    const status = typeof obj.status === 'string' && VALID_CERT_STATUSES.has(obj.status)
+        ? (obj.status as PartnerCertificationStatus)
+        : 'uncertified';
+    const partnerNo = scrubSpecialistText(obj.partnerNo, 24, false);
+    const grade = typeof obj.grade === 'string' && VALID_PARTNER_GRADES.has(obj.grade)
+        ? (obj.grade as PartnerGrade)
+        : undefined;
+    const gradeLabel = scrubSpecialistText(obj.gradeLabel, 48, false);
+    const gradeNote = scrubSpecialistText(obj.gradeNote, 1000, true);
+    const ownerVerdict = scrubSpecialistText(obj.ownerVerdict, 300, true);
+    const certifiedAt = scrubSpecialistText(obj.certifiedAt, 32, false);
+    const rawReportUrl = typeof obj.reportUrl === 'string' ? obj.reportUrl.trim() : '';
+    const reportUrl = rawReportUrl && (rawReportUrl.startsWith('/') || isSafeDeliverableUrl(rawReportUrl))
+        ? rawReportUrl.slice(0, 1000)
+        : '';
+    const exam = sanitizePartnerExam(obj.exam);
+    return {
+        status,
+        ...(partnerNo ? { partnerNo } : {}),
+        ...(grade ? { grade } : {}),
+        ...(gradeLabel ? { gradeLabel } : {}),
+        ...(gradeNote ? { gradeNote } : {}),
+        ...(ownerVerdict ? { ownerVerdict } : {}),
+        ...(certifiedAt ? { certifiedAt } : {}),
+        ...(reportUrl ? { reportUrl } : {}),
+        ...(exam ? { exam } : {}),
+    };
+}
+
+function sanitizePartnerProfile(raw: unknown, fallbackNow = Date.now()): PartnerProfile | undefined {
+    if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return undefined;
+    const obj = raw as Record<string, unknown>;
+    const source = scrubSpecialistText(obj.source, 80, false);
+    const epigraph = scrubSpecialistText(obj.epigraph, 240, false);
+    const slogan = scrubSpecialistText(obj.slogan, 120, false);
+    const soul = scrubSpecialistText(obj.soul, MAX_PARTNER_DOC_CHARS, true);
+    const goldenPage = scrubSpecialistText(obj.goldenPage, MAX_PARTNER_DOC_CHARS, true);
+    const memories = Array.isArray(obj.memories)
+        ? obj.memories
+            .map((entry) => sanitizePartnerMemoryEntry(entry, fallbackNow))
+            .filter((entry): entry is PartnerMemoryEntry => Boolean(entry))
+            .slice(0, MAX_PARTNER_MEMORIES)
+        : undefined;
+    const certification = sanitizePartnerCertification(obj.certification);
+    const profile: PartnerProfile = {
+        ...(source ? { source } : {}),
+        ...(epigraph ? { epigraph } : {}),
+        ...(slogan ? { slogan } : {}),
+        ...(soul ? { soul } : {}),
+        ...(goldenPage ? { goldenPage } : {}),
+        ...(memories && memories.length > 0 ? { memories } : {}),
+        ...(certification ? { certification } : {}),
+    };
+    return Object.keys(profile).length > 0 ? profile : undefined;
+}
+
+function clonePartnerProfile(profile: PartnerProfile | null | undefined): PartnerProfile | undefined {
+    if (!profile) return undefined;
+    return {
+        ...(profile.source ? { source: profile.source } : {}),
+        ...(profile.epigraph ? { epigraph: profile.epigraph } : {}),
+        ...(profile.slogan ? { slogan: profile.slogan } : {}),
+        ...(profile.soul ? { soul: profile.soul } : {}),
+        ...(profile.goldenPage ? { goldenPage: profile.goldenPage } : {}),
+        ...(profile.memories ? { memories: profile.memories.map((m) => ({ ...m })) } : {}),
+        ...(profile.certification
+            ? {
+                certification: {
+                    ...profile.certification,
+                    ...(profile.certification.exam
+                        ? {
+                            exam: {
+                                ...profile.certification.exam,
+                                ...(profile.certification.exam.highlights
+                                    ? { highlights: [...profile.certification.exam.highlights] }
+                                    : {}),
+                            },
+                        }
+                        : {}),
+                },
+            }
+            : {}),
+    };
+}
+
+function mergePartnerProfile(
+    cur: PartnerProfile | null | undefined,
+    patch: PartnerProfile | null | undefined,
+    nowMs: number,
+): PartnerProfile | undefined {
+    if (patch === null) return undefined;
+    if (patch === undefined) return clonePartnerProfile(cur);
+    const base = cur ?? {};
+    const merged: Record<string, unknown> = {
+        source: patch.source !== undefined ? patch.source : base.source,
+        epigraph: patch.epigraph !== undefined ? patch.epigraph : base.epigraph,
+        slogan: patch.slogan !== undefined ? patch.slogan : base.slogan,
+        soul: patch.soul !== undefined ? patch.soul : base.soul,
+        goldenPage: patch.goldenPage !== undefined ? patch.goldenPage : base.goldenPage,
+        memories: patch.memories !== undefined ? patch.memories : base.memories,
+        certification: patch.certification !== undefined
+            ? patch.certification
+            : base.certification,
+    };
+    return sanitizePartnerProfile(merged, nowMs);
+}
+
+export function derivePartnerSummary(partner: PartnerProfile | null | undefined): PartnerSummary | undefined {
+    if (!partner) return undefined;
+    return {
+        ...(partner.certification?.partnerNo ? { partnerNo: partner.certification.partnerNo } : {}),
+        ...(partner.slogan ? { slogan: partner.slogan } : {}),
+        ...(partner.certification?.status ? { certificationStatus: partner.certification.status } : {}),
+        ...(partner.certification?.grade ? { grade: partner.certification.grade } : {}),
+        ...(partner.certification?.gradeLabel ? { gradeLabel: partner.certification.gradeLabel } : {}),
+        hasSoul: Boolean(partner.soul?.trim()),
+        hasGoldenPage: Boolean(partner.goldenPage?.trim()),
+        memoryCount: partner.memories?.length ?? 0,
+    };
+}
 
 interface StoredSpecialistsFile {
     version: 1;
@@ -256,6 +430,7 @@ function cloneSpecialist(s: DigitalSpecialist): DigitalSpecialist {
             ...(s.triggers.externalScheduleLabel ? { externalScheduleLabel: s.triggers.externalScheduleLabel } : {}),
         },
         delivery: { ...s.delivery },
+        ...(s.partner ? { partner: clonePartnerProfile(s.partner) } : {}),
     };
 }
 
@@ -412,6 +587,7 @@ function sanitizeStoredSpecialist(raw: unknown): DigitalSpecialist | null {
             showInReadingRoom: deliveryObj.showInReadingRoom !== false,
             notifyOwnerOnComplete: deliveryObj.notifyOwnerOnComplete === true,
         },
+        ...(sanitizePartnerProfile(obj.partner) ? { partner: sanitizePartnerProfile(obj.partner) } : {}),
         createdAt: typeof obj.createdAt === 'number' && Number.isFinite(obj.createdAt) ? Math.floor(obj.createdAt) : Date.now(),
         updatedAt: typeof obj.updatedAt === 'number' && Number.isFinite(obj.updatedAt) ? Math.floor(obj.updatedAt) : Date.now(),
         createdBy: typeof obj.createdBy === 'string' && obj.createdBy.trim() ? obj.createdBy.trim().slice(0, 191) : ownerAccountId,
@@ -452,7 +628,7 @@ function sanitizeStoredRun(raw: unknown): SpecialistRun | null {
     return {
         id: obj.id,
         specialistId: obj.specialistId,
-        specialistName: scrubSpecialistText(obj.specialistName, 48, false) || '数字专员',
+        specialistName: scrubSpecialistText(obj.specialistName, 48, false) || 'AI Partner',
         specialistRole: scrubSpecialistText(obj.specialistRole, 48, false) || '专员',
         specialistIcon: icon,
         triggerKind,
@@ -567,9 +743,9 @@ function readFileState(strict: boolean): StoredSpecialistsFile {
     } catch (err) {
         if (!strict) cached = null;
         if (strict) {
-            throw new AccessError(503, 'specialists_store_unavailable', '数字专员存储文件损坏或不可读，已暂停操作以防数据覆盖');
+            throw new AccessError(503, 'specialists_store_unavailable', 'AI Partner存储文件损坏或不可读，已暂停操作以防数据覆盖');
         }
-        throw new AccessError(503, 'specialists_store_unavailable', '数字专员存储文件损坏或不可读，请联系管理员排查');
+        throw new AccessError(503, 'specialists_store_unavailable', 'AI Partner存储文件损坏或不可读，请联系管理员排查');
     }
 }
 
@@ -777,13 +953,13 @@ export const specialistStore = {
     ): { specialist: DigitalSpecialist; webhookSecret?: string } {
         const state = cloneFileState(readFileState(true));
         if (state.specialists.length >= MAX_SPECIALISTS) {
-            throw new AccessError(409, 'specialist_limit_reached', `最多支持创建 ${MAX_SPECIALISTS} 位数字专员`);
+            throw new AccessError(409, 'specialist_limit_reached', `最多支持创建 ${MAX_SPECIALISTS} 位AI Partner`);
         }
         const existingSlugs = new Set(state.specialists.map((s) => s.slug));
         const id = `sp_${randomBytes(6).toString('hex')}`;
         const slug = input.slug ? input.slug : buildAutoSlug(input.name, id, existingSlugs);
         if (existingSlugs.has(slug)) {
-            throw new AccessError(409, 'specialist_slug_conflict', `标识 ${slug} 已被其他数字专员使用`);
+            throw new AccessError(409, 'specialist_slug_conflict', `标识 ${slug} 已被其他AI Partner使用`);
         }
 
         let schedule = null;
@@ -818,7 +994,7 @@ export const specialistStore = {
         const maxExistingBadge = state.specialists.reduce((max, s) => Math.max(max, normalizeBadgeNumber(s.badgeNumber) ?? 0), 0);
         const badgeNumber = Math.max(normalizeNextBadgeNumber(state.nextBadgeNumber) ?? 1, maxExistingBadge + 1);
         if (badgeNumber > MAX_BADGE_NUMBER) {
-            throw new AccessError(409, 'specialist_badge_limit_reached', '数字专员工牌号已达上限，无法继续分配');
+            throw new AccessError(409, 'specialist_badge_limit_reached', 'AI Partner工牌号已达上限，无法继续分配');
         }
         const created: DigitalSpecialist = {
             id,
@@ -862,6 +1038,10 @@ export const specialistStore = {
                 showInReadingRoom: input.delivery.showInReadingRoom,
                 notifyOwnerOnComplete: input.delivery.notifyOwnerOnComplete,
             },
+            ...(() => {
+                const partner = sanitizePartnerProfile(input.partner, nowMs);
+                return partner ? { partner } : {};
+            })(),
             createdAt: nowMs,
             updatedAt: nowMs,
             createdBy: actorId,
@@ -882,7 +1062,7 @@ export const specialistStore = {
         const state = cloneFileState(readFileState(true));
         const idx = state.specialists.findIndex((s) => s.id === id);
         if (idx < 0) {
-            throw new AccessError(404, 'specialist_not_found', '找不到该数字专员');
+            throw new AccessError(404, 'specialist_not_found', '找不到该AI Partner');
         }
         const cur = state.specialists[idx];
         const nextOwner = patch.ownerAccountId ?? cur.ownerAccountId;
@@ -996,6 +1176,10 @@ export const specialistStore = {
                 showInReadingRoom: patch.delivery?.showInReadingRoom ?? cur.delivery.showInReadingRoom,
                 notifyOwnerOnComplete: patch.delivery?.notifyOwnerOnComplete ?? cur.delivery.notifyOwnerOnComplete,
             },
+            ...(() => {
+                const nextPartner = mergePartnerProfile(cur.partner, patch.partner as PartnerProfile | null | undefined, nowMs);
+                return nextPartner ? { partner: nextPartner } : { partner: undefined };
+            })(),
             updatedAt: nowMs,
         };
 
@@ -1158,10 +1342,10 @@ export const specialistStore = {
         const state = cloneFileState(readFileState(true));
         const spec = state.specialists.find((s) => s.id === input.specialistId);
         if (!spec) {
-            throw new AccessError(404, 'specialist_not_found', '找不到该数字专员');
+            throw new AccessError(404, 'specialist_not_found', '找不到该AI Partner');
         }
         if (!spec.enabled) {
-            throw new AccessError(403, 'specialist_disabled', '该数字专员当前已停用');
+            throw new AccessError(403, 'specialist_disabled', '该AI Partner当前已停用');
         }
         const activeCount = state.runs.filter((r) => r.specialistId === spec.id && ACTIVE_STATUSES.has(r.status)).length;
         if (activeCount >= MAX_ACTIVE_RUNS_PER_SPECIALIST) {
@@ -1224,7 +1408,7 @@ export const specialistStore = {
         const state = cloneFileState(readFileState(true));
         const spec = state.specialists.find((s) => s.id === specialistId);
         if (!spec) {
-            throw new AccessError(404, 'specialist_not_found', '找不到该数字专员');
+            throw new AccessError(404, 'specialist_not_found', '找不到该AI Partner');
         }
         const idempotencyKey = input.idempotencyKey?.trim().slice(0, 120) || null;
         const compositeKey = idempotencyKey ? `${spec.id}:${idempotencyKey}` : null;
@@ -1594,6 +1778,7 @@ export const specialistStore = {
                 lastRunAt: stats.lastRunAt,
                 lastSummary: latestCompleted?.summary ? scrubSpecialistText(latestCompleted.summary, 160, false) : null,
                 latestDeliverable: latestDeliverable ? { ...latestDeliverable } : null,
+                ...(derivePartnerSummary(spec.partner) ? { partnerSummary: derivePartnerSummary(spec.partner) } : {}),
             };
         });
         items.sort((a, b) => {
@@ -1620,6 +1805,65 @@ export const specialistStore = {
         state.updatedAt = nowMs;
         writeFileState(state);
         return cloneSpecialist(spec);
+    },
+
+    addPartnerMemory(
+        specialistId: string,
+        rawText: string,
+        nowMs = Date.now(),
+    ): { specialist: DigitalSpecialist; entry: PartnerMemoryEntry } {
+        const text = scrubSpecialistText(rawText, 600, true);
+        if (!text) {
+            throw new AccessError(400, 'invalid_memory_text', '习惯内容不能为空');
+        }
+        const state = cloneFileState(readFileState(true));
+        const spec = state.specialists.find((s) => s.id === specialistId);
+        if (!spec) {
+            throw new AccessError(404, 'specialist_not_found', '找不到该 AI Partner');
+        }
+        const currentMemories = spec.partner?.memories ? [...spec.partner.memories] : [];
+        if (currentMemories.length >= MAX_PARTNER_MEMORIES) {
+            throw new AccessError(409, 'partner_memory_limit_reached', `持久习惯本已达上限（${MAX_PARTNER_MEMORIES} 条），请先清理旧条目`);
+        }
+        const entry: PartnerMemoryEntry = {
+            id: `pm_${randomBytes(6).toString('hex')}`,
+            text,
+            createdAt: nowMs,
+        };
+        spec.partner = {
+            ...(spec.partner ?? {}),
+            memories: [entry, ...currentMemories],
+        };
+        spec.updatedAt = nowMs;
+        state.updatedAt = nowMs;
+        writeFileState(state);
+        return { specialist: cloneSpecialist(spec), entry };
+    },
+
+    removePartnerMemory(
+        specialistId: string,
+        memoryId: string,
+        nowMs = Date.now(),
+    ): { specialist: DigitalSpecialist; removed: boolean } {
+        const cleanId = memoryId.trim();
+        const state = cloneFileState(readFileState(true));
+        const spec = state.specialists.find((s) => s.id === specialistId);
+        if (!spec) {
+            throw new AccessError(404, 'specialist_not_found', '找不到该 AI Partner');
+        }
+        const currentMemories = spec.partner?.memories ?? [];
+        const nextMemories = currentMemories.filter((m) => m.id !== cleanId);
+        const removed = nextMemories.length !== currentMemories.length;
+        if (removed) {
+            spec.partner = {
+                ...(spec.partner ?? {}),
+                memories: nextMemories,
+            };
+            spec.updatedAt = nowMs;
+            state.updatedAt = nowMs;
+            writeFileState(state);
+        }
+        return { specialist: cloneSpecialist(spec), removed };
     },
 
     listRunsForSourceSession(sessionId: string): SpecialistRun[] {

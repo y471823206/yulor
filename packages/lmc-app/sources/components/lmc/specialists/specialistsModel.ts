@@ -1,7 +1,7 @@
 /** What the specialist screens share: names for states, filters, the edit form and its rules. */
 import {
     SPECIALIST_LIMITS, awaitsMe, isActiveRun,
-    type DigitalSpecialist, type SpecialistAccessScope, type SpecialistAdminOptions, type SpecialistAgent, type SpecialistEffort, type SpecialistIcon, type SpecialistInput,
+    type DigitalSpecialist, type PartnerCertificationStatus, type PartnerGrade, type SpecialistAccessScope, type SpecialistAdminOptions, type SpecialistAgent, type SpecialistEffort, type SpecialistIcon, type SpecialistInput,
     type SpecialistPermissionMode, type SpecialistRun, type SpecialistRunStatus, type SpecialistTriggerKind, type SpecialistWebhookProvider,
 } from '@/sync/apiSpecialists';
 import type { UiTone } from '@/components/ui/tokens';
@@ -128,6 +128,20 @@ export interface SpecialistForm {
     template: string;
     showInReadingRoom: boolean;
     notifyOwner: boolean;
+    // AI Partner built-in dossier fields
+    partnerSource: string;
+    partnerSlogan: string;
+    partnerEpigraph: string;
+    partnerSoul: string;
+    partnerGoldenPage: string;
+    partnerCertStatus: PartnerCertificationStatus;
+    partnerNo: string;
+    partnerGrade: PartnerGrade | '';
+    partnerGradeLabel: string;
+    partnerGradeNote: string;
+    partnerOwnerVerdict: string;
+    partnerCertifiedAt: string;
+    partnerReportUrl: string;
 }
 
 export const CRON_PRESETS = { daily: '0 9 * * *', weekdays: '0 9 * * 1-5', weekly: '0 9 * * 1', hourly: '0 * * * *' } as const;
@@ -137,7 +151,8 @@ export function localTimezone(): string {
 }
 
 export function formFor(specialist: DigitalSpecialist | null, me: string | null, defaultTemplate: string): SpecialistForm {
-    const { execution, triggers, delivery, audience } = specialist ?? {};
+    const { execution, triggers, delivery, audience, partner } = specialist ?? {};
+    const cert = partner?.certification ?? null;
     return {
         name: specialist?.name ?? '',
         role: specialist?.role ?? '',
@@ -169,6 +184,19 @@ export function formFor(specialist: DigitalSpecialist | null, me: string | null,
         template: triggers?.webhook?.promptTemplate ?? defaultTemplate,
         showInReadingRoom: delivery?.showInReadingRoom ?? true,
         notifyOwner: delivery?.notifyOwnerOnComplete ?? false,
+        partnerSource: partner?.source ?? '',
+        partnerSlogan: partner?.slogan ?? '',
+        partnerEpigraph: partner?.epigraph ?? '',
+        partnerSoul: partner?.soul ?? '',
+        partnerGoldenPage: partner?.goldenPage ?? '',
+        partnerCertStatus: cert?.status ?? 'uncertified',
+        partnerNo: cert?.partnerNo ?? '',
+        partnerGrade: cert?.grade ?? '',
+        partnerGradeLabel: cert?.gradeLabel ?? '',
+        partnerGradeNote: cert?.gradeNote ?? '',
+        partnerOwnerVerdict: cert?.ownerVerdict ?? '',
+        partnerCertifiedAt: cert?.certifiedAt ?? '',
+        partnerReportUrl: cert?.reportUrl ?? '',
     };
 }
 
@@ -239,5 +267,47 @@ export function inputFrom(form: SpecialistForm, before: DigitalSpecialist | null
                 : null,
         },
         delivery: { showInReadingRoom: form.showInReadingRoom, notifyOwnerOnComplete: form.notifyOwner },
+        ...(() => {
+            const source = form.partnerSource.trim();
+            const slogan = form.partnerSlogan.trim();
+            const epigraph = form.partnerEpigraph.trim();
+            const soul = form.partnerSoul.trim();
+            const goldenPage = form.partnerGoldenPage.trim();
+            const partnerNo = form.partnerNo.trim();
+            const gradeLabel = form.partnerGradeLabel.trim();
+            const gradeNote = form.partnerGradeNote.trim();
+            const ownerVerdict = form.partnerOwnerVerdict.trim();
+            const certifiedAt = form.partnerCertifiedAt.trim();
+            const reportUrl = form.partnerReportUrl.trim();
+            const hasCert = form.partnerCertStatus !== 'uncertified'
+                || Boolean(partnerNo || form.partnerGrade || gradeLabel || gradeNote || ownerVerdict || certifiedAt || reportUrl || before?.partner?.certification?.exam);
+            const hasAnyPartner = Boolean(source || slogan || epigraph || soul || goldenPage || hasCert || (before?.partner?.memories?.length ?? 0) > 0);
+            if (!hasAnyPartner) return {};
+            return {
+                partner: {
+                    ...(source ? { source } : {}),
+                    ...(slogan ? { slogan } : {}),
+                    ...(epigraph ? { epigraph } : {}),
+                    ...(soul ? { soul } : {}),
+                    ...(goldenPage ? { goldenPage } : {}),
+                    ...(before?.partner?.memories ? { memories: before.partner.memories } : {}),
+                    ...(hasCert
+                        ? {
+                            certification: {
+                                status: form.partnerCertStatus,
+                                ...(partnerNo ? { partnerNo } : {}),
+                                ...(form.partnerGrade ? { grade: form.partnerGrade } : {}),
+                                ...(gradeLabel ? { gradeLabel } : {}),
+                                ...(gradeNote ? { gradeNote } : {}),
+                                ...(ownerVerdict ? { ownerVerdict } : {}),
+                                ...(certifiedAt ? { certifiedAt } : {}),
+                                ...(reportUrl ? { reportUrl } : {}),
+                                ...(before?.partner?.certification?.exam ? { exam: before.partner.certification.exam } : {}),
+                            },
+                        }
+                        : {}),
+                },
+            };
+        })(),
     };
 }

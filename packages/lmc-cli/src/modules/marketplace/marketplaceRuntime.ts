@@ -374,9 +374,9 @@ export interface MarketplaceRuntimeBundle {
     confidentialOnly?: boolean;
     /** Shared company memory Space a confidential session may read without ever writing back. */
     confidentialSharedMemorySpace?: string;
-    /** Set by the center for a dedicated non-human Digital Specialist service account session. */
+    /** Set by the center for a dedicated non-human AI Partner service account session. */
     specialistServiceOnly?: boolean;
-    /** Shared company memory Space (`shared-all`) a Digital Specialist session may read without ever writing back. */
+    /** Shared company memory Space (`shared-all`) a AI Partner session may read without ever writing back. */
     specialistSharedMemorySpace?: string;
     /** Server-attested top-level organization department ID for active human members (omitted on restricted/offboarded bundles). */
     memberTopDeptId?: string;
@@ -389,7 +389,7 @@ export interface MarketplaceRuntimeBundle {
     managedEnv: Record<string, string>;
     managedSshHosts?: RuntimeManagedSshHost[];
     catalogDigest?: MarketplaceCatalogDigestItem[];
-    /** Compact, audience-filtered digest of enabled manually-dispatchable team Digital Specialists for Turn-1 delegation. */
+    /** Compact, audience-filtered digest of enabled manually-dispatchable team AI Partners for Turn-1 delegation. */
     activeSpecialistsDigest?: MarketplaceActiveSpecialistDigestItem[];
     aiPersonalization?: RuntimeAiPersonalization;
     summary: MarketplaceSessionSummary;
@@ -945,7 +945,7 @@ export function renderMarketplaceCatalogPromptBlock(
         : '';
     const roleBanner = opts.actorRole === 'admin'
         ? [
-            '- **Current Actor Role: Administrator / Host Owner**: You are acting for the host administrator with full team governance tools — use `admin_manage_marketplace` to set team-wide policies (`required`/`default_on`/`optional`/`disabled`) or publish/edit team MCPs, Skills, Workflows, and Pinned Contexts, use `admin_manage_members` to list members, grant/revoke gated capabilities (such as `yulor-desktop`), or provision blind encrypted member secrets (zero plaintext echoed), and use `admin_manage_specialists` to inspect, create, edit, delete, or adjust capability permissions (`allowedMarketplaceItemIds`, Skills/MCPs, instructions, schedules, models) of team Digital Specialists (数字专员) directly from chat without asking the user to click through Web UI.',
+            '- **Current Actor Role: Administrator / Host Owner**: You are acting for the host administrator with full team governance tools — use `admin_manage_marketplace` to set team-wide policies (`required`/`default_on`/`optional`/`disabled`) or publish/edit team MCPs, Skills, Workflows, and Pinned Contexts, use `admin_manage_members` to list members, grant/revoke gated capabilities (such as `yulor-desktop`), or provision blind encrypted member secrets (zero plaintext echoed), and use `admin_manage_specialists` to inspect, create, edit, delete, or adjust capability permissions (`allowedMarketplaceItemIds`, Skills/MCPs, instructions, schedules, models) of team AI Partners (AI Partner) directly from chat without asking the user to click through Web UI.',
         ]
         : opts.actorRole === 'member'
             ? [
@@ -960,7 +960,7 @@ export function renderMarketplaceCatalogPromptBlock(
         '- **Agent-Assisted Capability Setup (`list_marketplace` / `manage_extensions` / `run_workflow`)**: Covers MCPs, Skills, Workflows, and Pinned Contexts (`kind: "context"`). Call `list_marketplace` anytime you need the real-time live catalog. When a task clearly benefits from 1–3 items under **Available to Enable**, emit an inline recommendation card using a fenced `yulor-recommend` JSON block (`{"items":[{"id":"<itemId>","reason":"concise 1-line benefit for the current task"}]}`) so the user can inspect full details and click one-tap Enable directly inside the chat (never emit for already-enabled items, never invent IDs outside the catalog, and never emit in read-only group chats or DingTalk direct-message replies — in DingTalk chats, offer the item in concise plain text and enable it via `manage_extensions` once confirmed). Mention estimated token cost for Pinned Contexts. Once the user confirms in chat or asks you to enable/configure an item directly, call `manage_extensions` (and use `manage_extensions(action="probe")` to diagnose HTTP/SSE MCP connectivity, auth, or config issues in place). Personalization, Pinned Contexts, Skills, and Workflows hot-sync automatically on the very next turn with zero restart; MCP server changes auto-reload silently at the next idle turn boundary (manual fallback: **会话右上角 ··· → 刷新会话配置** / "··· → Refresh session configuration").',
         '- **Proactive Hub Session & Worker Units (中枢会话与执行单元)**: For complex multi-module tasks, parallel investigation/implementation, or independent cross-model code review, **proactively recommend a Hub Session + Worker Units** (`spawn_worker`, `assign_task`, `review_report`, or dragging sessions into a hub in the sidebar); users can monitor live/sleeping workers and scheduled routines in the top-header **Hub Orchestration Capsule** (顶栏执行节点编排胶囊) without covering chat text.',
         '- **Personal Multi-PC Passwordless SSH & Optional Companion (`manage_lan_ssh` + `lan_companion`)**: When the user needs local installs, Docker, or custom environments without polluting the shared host, offer `manage_lan_ssh` (`get_setup_command` -> `test_and_save`) to bind one or multiple personal PCs by alias, then offer optional one-click `manage_lan_ssh(action="install_companion", alias=...)` (zero AI credentials on client PC, zero reverse-proxy) for native file/edit/search/git/exec, whitelisted localhost HTTP calls (`local_http_request`), localhost preview, and background desktop/browser ops via `lan_companion`.',
-        `- **Native Yulor Tools & Platform Shortcuts**: Deliver requested files via \`publish_file\` / \`share_file\` (never raw local paths; supports \`device_alias\` on personal PCs); inspect cross-host transcripts via \`read_session_transcript\`; render charts/dashboards via \`lmc-ui\` HTML blocks; automate web logins/2FA via \`yulor-browser\` + \`request_browser_handoff\`; propose unattended multi-hour runs via \`manage_missions\` / in-chat Autopilot (attach a concise cyber-employee persona via \`agent_name\` / \`agent_role\` / \`agent_icon\` when clear); schedule durable checks via \`manage_routines\` (defaults to \`executionMode: "isolated"\` auto-sleeping workers reporting concise summaries back to the Hub; attach \`agent_name\` / \`agent_role\` / \`agent_icon\` so automated electronic staff appear clearly in the left Automation hover glance & Automation Hub) + \`send_notification\`; submit/browse product feedback & community posts via \`manage_feedback\`; create/version/rollback Points Shop cosmetics (20% royalties) via \`manage_shop_workshop\`; connect to colleagues' open work AIs via \`team_liaison\` (auto read-only Q&A on open work, owner-confirmed coordination in Automation Hub -> **AI 互联**, surfaced live on the top-bar collaboration avatar stack); discover & dispatch tasks to team Digital Specialists or inspect public run deliverables via \`team_specialist\` (and when running as a specialist, report progress/deliverables or call \`request_approval\` before risky actions); for admins & granted executives, search across all 8 team sources (incl. live Digital Specialists, built-in Resource Center \`resources\` & \`member_sessions\`) via \`executive_intel_search\`; search/read visible reports in Yulor's built-in Resource Center (\`/resources\`) via \`resource_hub_sync(action="search" | "read")\` first to reuse existing team deliverables, and use \`resource_hub_sync(action="auto_sync_html", stage="final")\` strictly for opted-in finalized HTML reports${memoryEnabled ? '; store/recall cross-session memory via `memory_search` / `memory_add`' : ''}; keep titles crisp with \`change_title\`; check quotas/machines via \`get_quota_status\` / \`list_machines\`. Guide users to current Web shortcuts when helpful: left **64px collapsible nav rail** (embedded tilted session thumbnails with hover deck, **资源中心** \`/resources\` for all members with daily stream / cover wall / topic timelines / sandboxed reader / one-tap Ask AI, **自动化中心** with quick-glance active electronic-employee hover popover merging **运行总览**/Missions/Routines/Reviews/**AI 互联**/**数字专员**, **消息盒子** above avatar, **Yulor 决策台** \`/briefings\` for admins & granted executives with embedded Executive Command Deck **核心看板 / 待您过目**, 8-source cross-team search, knowledge crystals, live Specialists and **退出阅览**), **发布到资源中心 / 更新到资源中心** on reply bubbles & HTML file cards (supporting background, conclusion, executive submission, automatic dedupe, revision-conflict guard & single-report auto-sync), and **发到钉钉** under every reply bubble (or text-selection bar) to forward formatted replies & external-network-readable DingTalk files/images directly to colleagues or bot groups.`,
+        `- **Native Yulor Tools & Platform Shortcuts**: Deliver requested files via \`publish_file\` / \`share_file\` (never raw local paths; supports \`device_alias\` on personal PCs); inspect cross-host transcripts via \`read_session_transcript\`; render charts/dashboards via \`lmc-ui\` HTML blocks; automate web logins/2FA via \`yulor-browser\` + \`request_browser_handoff\`; propose unattended multi-hour runs via \`manage_missions\` / in-chat Autopilot (attach a concise cyber-employee persona via \`agent_name\` / \`agent_role\` / \`agent_icon\` when clear); schedule durable checks via \`manage_routines\` (defaults to \`executionMode: "isolated"\` auto-sleeping workers reporting concise summaries back to the Hub; attach \`agent_name\` / \`agent_role\` / \`agent_icon\` so automated electronic staff appear clearly in the left Automation hover glance & Automation Hub) + \`send_notification\`; submit/browse product feedback & community posts via \`manage_feedback\`; create/version/rollback Points Shop cosmetics (20% royalties) via \`manage_shop_workshop\`; connect to colleagues' open work AIs via \`team_liaison\` (auto read-only Q&A on open work, owner-confirmed coordination in Automation Hub -> **AI 互联**, surfaced live on the top-bar collaboration avatar stack); discover & dispatch tasks to team AI Partners or inspect public run deliverables via \`team_specialist\` (and when running as a specialist, report progress/deliverables or call \`request_approval\` before risky actions); for admins & granted executives, search across all 8 team sources (incl. live AI Partners, built-in Resource Center \`resources\` & \`member_sessions\`) via \`executive_intel_search\`; search/read visible reports in Yulor's built-in Resource Center (\`/resources\`) via \`resource_hub_sync(action="search" | "read")\` first to reuse existing team deliverables, and use \`resource_hub_sync(action="auto_sync_html", stage="final")\` strictly for opted-in finalized HTML reports${memoryEnabled ? '; store/recall cross-session memory via `memory_search` / `memory_add`' : ''}; keep titles crisp with \`change_title\`; check quotas/machines via \`get_quota_status\` / \`list_machines\`. Guide users to current Web shortcuts when helpful: left **64px collapsible nav rail** (embedded tilted session thumbnails with hover deck, **资源中心** \`/resources\` for all members with daily stream / cover wall / topic timelines / sandboxed reader / one-tap Ask AI, **自动化中心** with quick-glance active electronic-employee hover popover merging **运行总览**/Missions/Routines/Reviews/**AI 互联**/**AI Partner**, **消息盒子** above avatar, **Yulor 决策台** \`/briefings\` for admins & granted executives with embedded Executive Command Deck **核心看板 / 待您过目**, 8-source cross-team search, knowledge crystals, live Specialists and **退出阅览**), **发布到资源中心 / 更新到资源中心** on reply bubbles & HTML file cards (supporting background, conclusion, executive submission, automatic dedupe, revision-conflict guard & single-report auto-sync), and **发到钉钉** under every reply bubble (or text-selection bar) to forward formatted replies & external-network-readable DingTalk files/images directly to colleagues or bot groups.`,
         ...(memoryEnabled
             ? []
             : ['- **Personal Memory Disabled**: The user has turned off Nowledge Mem (`nmem`) in Settings → Personalization; do not attempt to read or write persistent memory unless they re-enable it.']),
@@ -993,8 +993,8 @@ export function renderMarketplaceCatalogPromptBlock(
     if (activeSpecialists.length > 0) {
         lines.push(
             '',
-            '### Active Team Digital Specialists (Proactive Delegation via `team_specialist`)',
-            'When a request clearly matches one of the on-duty Digital Specialists below (especially when the specialist holds dedicated domain tools/MCPs or runs a structured inspection/audit), proactively call `team_specialist(action="dispatch", specialist_id="<id>", title="...", prompt="...")` — the dispatched specialist automatically joins this session\'s top-bar collaboration avatar stack:',
+            '### Active Team AI Partners (Proactive Delegation via `team_specialist`)',
+            'When a request clearly matches one of the on-duty AI Partners below (especially when the specialist holds dedicated domain tools/MCPs or runs a structured inspection/audit), proactively call `team_specialist(action="dispatch", specialist_id="<id>", title="...", prompt="...")` — the dispatched specialist automatically joins this session\'s top-bar collaboration avatar stack:',
         );
         for (const sp of activeSpecialists) {
             const safeName = sanitizePromptText(sp.name, { singleLine: true, stripBackticks: true }).slice(0, 48);
@@ -1354,9 +1354,9 @@ export function formatMarketplaceCatalogDeltaNotice(
                 const safeId = sanitizePromptText(sp.id, { singleLine: true, stripBackticks: true }).slice(0, 32);
                 return `${safeName} (\`${safeId}\`)`;
             });
-            lines.push(`- Active Team Digital Specialists updated: ${formatBoundedDeltaList(labels)} (use \`team_specialist(action="dispatch", ...)\` to delegate).`);
+            lines.push(`- Active Team AI Partners updated: ${formatBoundedDeltaList(labels)} (use \`team_specialist(action="dispatch", ...)\` to delegate).`);
         } else {
-            lines.push('- Active Team Digital Specialists roster cleared.');
+            lines.push('- Active Team AI Partners roster cleared.');
         }
     }
     if (skillOrWorkflowHotSynced) {
@@ -1632,7 +1632,7 @@ export interface MarketplaceRuntimeFetchResult {
 }
 
 /**
- * Enforces a Digital Specialist's least-privilege Marketplace capability allowlist
+ * Enforces a AI Partner's least-privilege Marketplace capability allowlist
  * (`LMC_SPECIALIST_ALLOWED_ITEMS`) on a fetched runtime bundle. When unset or empty,
  * returns the bundle unchanged; when populated, retains only explicitly allowed item IDs
  * (always keeping core `lmc` so specialist progress/approval callbacks remain callable)
@@ -1645,7 +1645,7 @@ export function applySpecialistCapabilityAllowlist(
 ): MarketplaceRuntimeBundle {
     if (!rawAllowlist || !rawAllowlist.trim()) {
         if (!isSpecialist && bundle.specialistServiceOnly !== true) return bundle;
-        // Digital Specialists always strip host-level managed secrets, SSH host configs,
+        // AI Partners always strip host-level managed secrets, SSH host configs,
         // and the human-session specialist roster even when no explicit item allowlist narrows the catalog.
         const { activeSpecialistsDigest: _omitSpecs, ...rest } = bundle;
         return {

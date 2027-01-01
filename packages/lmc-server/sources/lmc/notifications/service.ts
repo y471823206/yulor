@@ -1332,7 +1332,7 @@ export async function notifyLiaisonReplyReceived(
 }
 
 /**
- * 10. Digital Specialist human-in-the-loop approval & run completion notifications.
+ * 10. AI Partner human-in-the-loop approval & run completion notifications.
  * Escalations fan out to Message Box + Web Push + DingTalk DM so owners/approvers
  * can approve or reject promptly in Yulor Web.
  */
@@ -1358,7 +1358,7 @@ export async function notifySpecialistApprovalRequired(
     const recipients = loaded.filter((r): r is NotificationRecipient => Boolean(r));
     if (recipients.length === 0) return { webPushAttempted: 0, dingtalkAttempted: 0 };
 
-    const name = sanitizeNotificationLine(input.specialistName, 40) || '数字专员';
+    const name = sanitizeNotificationLine(input.specialistName, 40) || 'AI Partner';
     const role = sanitizeNotificationLine(input.specialistRole, 40);
     const taskTitle = sanitizeNotificationLine(input.inputTitle, 80) || '专员任务';
     const reason = sanitizeNotificationLine(input.reason, 160);
@@ -1366,7 +1366,7 @@ export async function notifySpecialistApprovalRequired(
     const url = safeOriginUrl(deps.origin, '/');
 
     const lines = [
-        `### Yulor · 数字专员待审批`,
+        `### Yulor · AI Partner待审批`,
         '',
         `- **专员**：${escapeDingtalkMarkdown(role ? `${name} · ${role}` : name)}`,
         `- **任务**：${escapeDingtalkMarkdown(taskTitle)}`,
@@ -1374,21 +1374,21 @@ export async function notifySpecialistApprovalRequired(
     if (reason) lines.push(`- **挂起原因**：${escapeDingtalkMarkdown(reason)}`);
     if (proposed) lines.push(`- **拟执行方案**：${escapeDingtalkMarkdown(proposed)}`);
     lines.push('');
-    lines.push(`请前往 ${markdownLink('Yulor 自动化中心 · 数字专员', url, 'Yulor 自动化中心 · 数字专员')} 查看详情并批准继续或拒绝中止。`);
+    lines.push(`请前往 ${markdownLink('Yulor 自动化中心 · AI Partner', url, 'Yulor 自动化中心 · AI Partner')} 查看详情并批准继续或拒绝中止。`);
 
     const approvalId = input.approvalId?.trim() || null;
     const approvalCard: ApprovalCardDescriptor | null = approvalId
         ? {
             kind: 'specialist',
             targetKey: `specialist:${input.runId}:${approvalId}`,
-            title: `数字专员待审批 · ${name}`,
+            title: `AI Partner待审批 · ${name}`,
             body: [
                 `- **专员**：${escapeDingtalkMarkdown(role ? `${name} · ${role}` : name)}`,
                 `- **任务**：${escapeDingtalkMarkdown(taskTitle)}`,
                 ...(reason ? [`- **挂起原因**：${escapeDingtalkMarkdown(reason)}`] : []),
                 ...(proposed ? [`- **拟执行方案**：${escapeDingtalkMarkdown(proposed)}`] : []),
                 '',
-                `可直接审批，或前往 ${markdownLink('Yulor 数字专员', url, 'Yulor 数字专员')} 查看上下文。`,
+                `可直接审批，或前往 ${markdownLink('Yulor AI Partner', url, 'Yulor AI Partner')} 查看上下文。`,
             ].join('\n'),
             buttons: [
                 { action: 'approve', label: '批准继续', primary: true },
@@ -1403,7 +1403,7 @@ export async function notifySpecialistApprovalRequired(
         pushBody: reason ? `${taskTitle}：${reason}` : taskTitle,
         pushKind: 'permission',
         pushUrl: '/',
-        dingtalkTitle: `数字专员待审批 · ${name}`,
+        dingtalkTitle: `AI Partner待审批 · ${name}`,
         dingtalkMarkdown: lines.join('\n'),
         approvalCard,
         shouldSendDingtalk: (r, prefs, policy) =>
@@ -1411,7 +1411,7 @@ export async function notifySpecialistApprovalRequired(
         inbox: {
             kind: 'specialist_approval',
             title: `${name} 等待审批：${taskTitle}`,
-            body: reason || proposed || '数字专员遇到高风险或决策点，等待你确认是否继续执行。',
+            body: reason || proposed || 'AI Partner遇到高风险或决策点，等待你确认是否继续执行。',
             statusBadge: '待审批',
             target: { type: 'specialist', id: input.runId },
         },
@@ -1439,7 +1439,7 @@ export async function notifySpecialistRunFinished(
     const recipients = loaded.filter((r): r is NotificationRecipient => Boolean(r));
     if (recipients.length === 0) return { webPushAttempted: 0, dingtalkAttempted: 0 };
 
-    const name = sanitizeNotificationLine(input.specialistName, 40) || '数字专员';
+    const name = sanitizeNotificationLine(input.specialistName, 40) || 'AI Partner';
     const taskTitle = sanitizeNotificationLine(input.inputTitle, 80) || '专员任务';
     const detail = sanitizeNotificationLine(input.status === 'completed' ? input.summary : (input.error || input.summary), 180);
     const isOk = input.status === 'completed';
