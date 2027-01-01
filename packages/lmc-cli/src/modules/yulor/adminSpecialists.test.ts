@@ -203,14 +203,24 @@ describe('admin_manage_specialists tool', () => {
         expect(SPECIALIST_EXCLUDED_TOOL_NAMES.has('admin_manage_specialists')).toBe(true);
         expect(GROUP_BOT_EXCLUDED_TOOL_NAMES.has('admin_manage_specialists')).toBe(true);
 
-        const adminSrv = await startHappyServer({ sessionId: 'sess_admin_srv' } as any, undefined, { role: 'admin', includeAdmin: true });
+        const adminSrv = await startHappyServer(
+            { sessionId: 'sess_admin_srv' } as any,
+            undefined,
+            undefined,
+            { cwd: '/tmp', machineId: 'test', actorRole: 'admin' },
+        );
         try {
             expect(adminSrv.toolNames).toContain('admin_manage_specialists');
         } finally {
             adminSrv.stop();
         }
 
-        const memberSrv = await startHappyServer({ sessionId: 'sess_member_srv' } as any, undefined, { role: 'member', includeAdmin: false });
+        const memberSrv = await startHappyServer(
+            { sessionId: 'sess_member_srv' } as any,
+            undefined,
+            undefined,
+            { cwd: '/tmp', machineId: 'test', actorRole: 'member' },
+        );
         try {
             expect(memberSrv.toolNames).not.toContain('admin_manage_specialists');
         } finally {
