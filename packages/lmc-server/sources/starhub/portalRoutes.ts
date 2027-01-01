@@ -379,6 +379,16 @@ export function registerStarhubPortalRoutes(
         return proxyToStarhubWorkbench(req, reply, `/api/${wildcard}`, false);
     });
 
+    // Proxy StarHub Workbench brand & AI Partner avatar assets without colliding with Yulor Expo /assets/*
+    app.get('/assets/avatars/*', async (req, reply) => {
+        const wildcard = ((req.params as Record<string, string>)['*'] ?? '').trim();
+        return proxyToStarhubWorkbench(req, reply, `/assets/avatars/${wildcard}`, false);
+    });
+    app.get('/assets/brand/*', async (req, reply) => {
+        const wildcard = ((req.params as Record<string, string>)['*'] ?? '').trim();
+        return proxyToStarhubWorkbench(req, reply, `/assets/brand/${wildcard}`, false);
+    });
+
     // Serve hosted StarHub AI Partner onboarding/exam report HTMLs & assets (/demo/partners/*)
     const partnerReportsDir = path.resolve(
         process.env.STARHUB_PARTNER_REPORTS_DIR?.trim()
