@@ -12,6 +12,7 @@ import { useProfile } from '@/sync/storage';
 import { useYulorTier } from '@/sync/useYulorTier';
 import { getCurrentLanguage, isChineseLanguage, t } from '@/text';
 import { isBriefingsPath, isResourcesPath } from '@/utils/lmc/briefingsViewModel';
+import { isStarhubSitePath } from '@/starhub/portalConfig';
 import { standalonePageOf } from '@/utils/lmc/standalonePages';
 import { isNewTabGesture, NEW_SESSION_PATH, openInNewTab } from '@/utils/lmc/openInNewTab';
 import { openAccountMenu } from './AccountMenu';
@@ -83,6 +84,7 @@ export const DesktopNavRail = React.memo(function DesktopNavRail({ visible, topI
     const pathname = usePathname();
     const onBriefings = isBriefingsPath(pathname);
     const onResources = isResourcesPath(pathname);
+    const onSite = isStarhubSitePath(pathname);
     const { setCollapsed } = useSidebarCollapse();
     const account = useCurrentLmcAccount();
     const { overview } = useBriefings(account.canViewBriefings);
@@ -121,7 +123,11 @@ export const DesktopNavRail = React.memo(function DesktopNavRail({ visible, topI
     }, [router]);
 
     const expandLabel = zh ? '展开侧边栏' : 'Expand sidebar';
-    const readingRoom = zh ? 'Yulor 决策台' : 'Yulor Executive Desk';
+    const isAdmin = account.role === 'admin';
+    const readingRoom = isAdmin
+        ? (zh ? '星枢工作台' : 'StarHub Workbench')
+        : (zh ? 'Yulor 决策台' : 'Yulor Executive Desk');
+    const siteLabel = zh ? '久承星官网' : 'Personal Site';
     const unreadIssue = (overview?.unreadCount ?? 0) > 0;
     const inbox = zh ? '消息盒子' : 'Message Box';
 
@@ -179,6 +185,7 @@ export const DesktopNavRail = React.memo(function DesktopNavRail({ visible, topI
                         </RailButton>
                     ) : null}
                     {account.resourceHub ? <RailButton testID="rail-resources-button" icon="library-outline" active={onResources} label={t('lmc.hub.title')} onPress={() => void openResourceCenter(account.nativeResourceHub)} /> : null}
+                    <RailButton testID="rail-site-button" icon="globe-outline" active={onSite} label={siteLabel} onPress={() => router.navigate('/site')} />
                     <AutomationCrewPopover placement="right" enabled={visible}>
                         <RailButton testID="rail-automation-button" icon="rocket-outline" label={automation.label} tooltip={CREW_POPOVER_REPLACES_TOOLTIP ? null : undefined} onPress={() => openAutomationHub()}>
                             {automation.count > 0

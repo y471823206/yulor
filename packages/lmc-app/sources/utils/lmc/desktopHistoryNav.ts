@@ -17,6 +17,7 @@ const MAIN_SINGLE_SEGMENT_PATHS = new Set([
     '/new',
     '/resources',
     '/briefings',
+    '/site',
     '/usage',
     '/marketplace',
     '/settings',

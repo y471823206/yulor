@@ -1,6 +1,6 @@
 import * as React from 'react';
-import { ExecutiveLounge } from '@/components/lmc/briefings/ExecutiveLounge';
+import { StarhubWorkbenchScreen } from '@/starhub/StarhubWorkbenchScreen';
 
 export default React.memo(function BriefingsScreen() {
-    return <ExecutiveLounge />;
+    return <StarhubWorkbenchScreen />;
 });

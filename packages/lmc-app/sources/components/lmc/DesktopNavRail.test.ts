@@ -36,6 +36,7 @@ vi.mock('@/sync/storage', () => ({ useProfile: () => ({}), useSettingMutable: ()
 vi.mock('@/sync/useYulorTier', () => ({ useYulorTier: () => ({ loaded: false }) }));
 vi.mock('@/text', () => ({ t: (key: string) => key.split('.').pop(), getCurrentLanguage: () => 'en', isChineseLanguage: () => false }));
 vi.mock('@/utils/lmc/briefingsViewModel', () => ({ isBriefingsPath: (path: string) => path.startsWith('/briefings'), isResourcesPath: (path: string) => path.startsWith('/resources') }));
+vi.mock('@/starhub/portalConfig', () => ({ isStarhubSitePath: (path: string) => path.startsWith('/site') }));
 vi.mock('./resourceHub/resourceHubController', () => ({ openResourceCenter: state.resources }));
 vi.mock('./AccountMenu', () => ({ openAccountMenu: state.account }));
 vi.mock('./automationHub', () => ({ useAutomationAttention: () => state.attention }));
@@ -77,7 +78,7 @@ describe('DesktopNavRail', () => {
     it('lists the destinations top to bottom, the message box right above the avatar, with no button in a button', () => {
         render();
         const ids = [...host.querySelectorAll('button')].map((node) => node.dataset.testid);
-        expect(ids).toEqual(['sidebar-toggle-button', 'rail-new-chat', 'rail-search', 'rail-briefings-button', 'rail-resources-button', 'rail-automation-button', 'rail-inbox-button', 'rail-account-button']);
+        expect(ids).toEqual(['sidebar-toggle-button', 'rail-new-chat', 'rail-search', 'rail-briefings-button', 'rail-resources-button', 'rail-site-button', 'rail-automation-button', 'rail-inbox-button', 'rail-account-button']);
         expect(host.querySelectorAll('button button')).toHaveLength(0);
         expect(host.querySelectorAll('button:not([aria-label])')).toHaveLength(0);
         expect(host.querySelectorAll('b')).toHaveLength(0);

@@ -16,6 +16,7 @@ import { useCurrentLmcAccount } from '@/sync/adminSharingOverview';
 import { useUnreadInboxCount } from '@/sync/apiInbox';
 import { openResourceCenter } from '@/components/lmc/resourceHub/resourceHubController';
 import { isBriefingsPath, isResourcesPath } from '@/utils/lmc/briefingsViewModel';
+import { isStarhubSitePath } from '@/starhub/portalConfig';
 import { useBriefings } from './lmc/briefings/briefingsStore';
 import { openNotificationInbox } from './lmc/NotificationInboxDialog';
 import { SidebarNavRow } from './lmc/SidebarNavRow';
@@ -167,13 +168,18 @@ export const SidebarView = React.memo(() => {
     const [query, setQuery] = React.useState('');
     const router = useRouter();
     const zh = isChineseLanguage(getCurrentLanguage());
-    const { canViewBriefings, resourceHub, nativeResourceHub } = useCurrentLmcAccount();
+    const { canViewBriefings, resourceHub, nativeResourceHub, role } = useCurrentLmcAccount();
     const pathname = usePathname();
     const inResources = isResourcesPath(pathname);
     const inLounge = isBriefingsPath(pathname);
+    const inSite = isStarhubSitePath(pathname);
     const { overview } = useBriefings(canViewBriefings);
     const unreadIssue = (overview?.unreadCount ?? 0) > 0;
-    const readingRoom = zh ? 'Yulor 决策台' : 'Yulor Executive Desk';
+    const isAdmin = role === 'admin';
+    const readingRoom = isAdmin
+        ? (zh ? '星枢工作台' : 'StarHub Workbench')
+        : (zh ? 'Yulor 决策台' : 'Yulor Executive Desk');
+    const siteLabel = zh ? '久承星官网' : 'Personal Site';
     const automation = useAutomationAttention();
     const unreadMessages = useUnreadInboxCount(true);
     const inboxLabel = zh ? '消息盒子' : 'Message Box';
@@ -239,6 +245,14 @@ export const SidebarView = React.memo(() => {
                                     onPress={() => void openResourceCenter(nativeResourceHub)}
                                 />
                             ) : null}
+                            <BrandAction
+                                testID="sidebar-site-button"
+                                icon="globe-outline"
+                                label={siteLabel}
+                                tooltip={siteLabel}
+                                active={inSite}
+                                onPress={() => router.navigate('/site')}
+                            />
                             <Pressable
                                 testID="sidebar-toggle-button"
                                 accessibilityRole="button"

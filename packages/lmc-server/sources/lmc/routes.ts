@@ -155,6 +155,7 @@ import { prismaOidcRepo } from './access/oidc/repo';
 import { createOidcService } from './access/oidc/service';
 import { registerOidcRoutes } from './access/oidc/routes';
 import { registerBriefingRoutes } from './briefings/routes';
+import { registerStarhubPortalRoutes } from '../starhub/portalRoutes';
 import { defaultSharedKnowledgeClient } from './briefings/sharedKnowledge';
 
 const digest = (s:string)=>createHash('sha256').update(s).digest('hex');
@@ -1610,6 +1611,11 @@ export function lmcAuthRoutes(app:FastifyInstance<any, any, any, any>) {
             enabled: acct.enabled,
         };
     };
+    registerStarhubPortalRoutes(app, {
+        origin,
+        verifyToken: (token: string) => lmcAuth.verifyToken(token),
+        loadAccount: loadHostAccount,
+    });
     registerBriefingRoutes(app, {
         origin,
         verifyToken: (token: string) => lmcAuth.verifyToken(token),
