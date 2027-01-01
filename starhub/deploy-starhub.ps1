@@ -274,7 +274,14 @@ echo "$currentImage" | sudo tee "$backupDir/prev-image.txt" >/dev/null
 MYSQL_DB=`$(sudo grep -E '^MYSQL_DATABASE=' "$ComposeDir/.env" | head -n1 | cut -d= -f2- || echo lmc)
 MYSQL_ROOT_PW=`$(sudo grep -E '^MYSQL_ROOT_PASSWORD=' "$ComposeDir/.env" | head -n1 | cut -d= -f2-)
 sudo docker exec -e MYSQL_PWD="`$MYSQL_ROOT_PW" yulor-mysql-1 mysqldump -u root --single-transaction --routines --triggers "`${MYSQL_DB:-lmc}" | sudo tee "$backupDir/lmc.sql" >/dev/null
-sudo docker exec yulor-yulor-1 tar -czf - -C /srv/data . | sudo tee "$backupDir/yulor-data.tar.gz" >/dev/null
+set +e
+sudo docker exec yulor-yulor-1 tar --warning=no-file-changed -czf - -C /srv/data . | sudo tee "$backupDir/yulor-data.tar.gz" >/dev/null
+TAR_RC=`${PIPESTATUS[0]}
+set -e
+if [ "`$TAR_RC" -gt 1 ]; then
+  echo "tar backup failed with exit `$TAR_RC" >&2
+  exit "`$TAR_RC"
+fi
 sudo ls -lh "$backupDir"
 # 清理旧备份，仅保留最近 $KeepBackups 份
 OLD_DIRS=`$(sudo ls -1dt "$BackupRoot"/*/ 2>/dev/null | tail -n +$($KeepBackups + 1) || true)
