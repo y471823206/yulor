@@ -323,8 +323,8 @@ case "`$ARCH" in
   aarch64|arm64) BUILD_PLAT="linux/arm64" ;;
   *) BUILD_PLAT="linux/amd64" ;;
 esac
-sed -E 's|^FROM --platform=[^ ]+ |FROM |' Dockerfile > Dockerfile.starhub-build
-sudo docker build -f Dockerfile.starhub-build -t "$newTag" -t "yulor-starhub:latest" .
+sed -E 's|^FROM --platform=[^ ]+ |FROM |; s|^(FROM node:.*)$|\1\nENV COREPACK_NPM_REGISTRY=https://registry.npmmirror.com\nENV npm_config_registry=https://registry.npmmirror.com|' Dockerfile > Dockerfile.starhub-build
+sudo docker build --network=host -f Dockerfile.starhub-build -t "$newTag" -t "yulor-starhub:latest" .
 echo "BUILD_OK: $newTag"
 "@
         }
