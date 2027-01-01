@@ -2,7 +2,7 @@ import * as React from 'react';
 import { Linking, Platform, Pressable, Text, View } from 'react-native';
 import { useUnistyles } from 'react-native-unistyles';
 import { ExecutiveLounge } from '@/components/lmc/briefings/ExecutiveLounge';
-import { useCurrentLmcAccount } from '@/sync/storage';
+import { useCurrentLmcAccount } from '@/sync/adminSharingOverview';
 import { useStarhubPortalConfig } from './portalConfig';
 
 /**
