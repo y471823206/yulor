@@ -323,8 +323,8 @@ case "`$ARCH" in
   aarch64|arm64) BUILD_PLAT="linux/arm64" ;;
   *) BUILD_PLAT="linux/amd64" ;;
 esac
-sed "s|--platform=\\`$BUILDPLATFORM|--platform=`$BUILD_PLAT|g" Dockerfile > Dockerfile.starhub-build
-sudo docker build -f Dockerfile.starhub-build -t "$newTag" -t "yulor-starhub:latest" .
+sed 's|--platform=\$BUILDPLATFORM ||g' Dockerfile > Dockerfile.starhub-build
+sudo docker build --build-arg BUILDPLATFORM="`$BUILD_PLAT" -f Dockerfile.starhub-build -t "$newTag" -t "yulor-starhub:latest" .
 echo "BUILD_OK: $newTag"
 "@
         }
