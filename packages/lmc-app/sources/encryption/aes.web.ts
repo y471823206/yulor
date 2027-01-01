@@ -23,10 +23,34 @@ import { decodeUTF8, encodeUTF8 } from './text';
 
 const ALGO = 'AES-GCM';
 const IV_LEN = 12;
+const MAX_CACHED_KEYS = 256;
+const textEncoder = new TextEncoder();
+const textDecoder = new TextDecoder();
+const importedKeyCache = new Map<string, Promise<CryptoKey>>();
 
 async function importKey(key64: string, usage: 'encrypt' | 'decrypt'): Promise<CryptoKey> {
-    const keyBytes = decodeBase64(key64);
-    return crypto.subtle.importKey('raw', keyBytes as BufferSource, { name: ALGO }, false, [usage]);
+    const cacheKey = `${usage}:${key64}`;
+    const cached = importedKeyCache.get(cacheKey);
+    if (cached) {
+        return cached;
+    }
+    const keyPromise = (async () => {
+        const keyBytes = decodeBase64(key64);
+        return crypto.subtle.importKey('raw', keyBytes as BufferSource, { name: ALGO }, false, [usage]);
+    })();
+    if (importedKeyCache.size >= MAX_CACHED_KEYS) {
+        const oldestKey = importedKeyCache.keys().next().value;
+        if (oldestKey !== undefined) {
+            importedKeyCache.delete(oldestKey);
+        }
+    }
+    importedKeyCache.set(cacheKey, keyPromise);
+    keyPromise.catch(() => {
+        if (importedKeyCache.get(cacheKey) === keyPromise) {
+            importedKeyCache.delete(cacheKey);
+        }
+    });
+    return keyPromise;
 }
 
 function concat(iv: Uint8Array, ciphertextWithTag: ArrayBuffer): Uint8Array {
@@ -46,7 +70,7 @@ export async function encryptAESGCMString(data: string, key64: string): Promise<
     const ciphertext = await crypto.subtle.encrypt(
         { name: ALGO, iv: iv as BufferSource },
         key,
-        new TextEncoder().encode(data) as BufferSource,
+        textEncoder.encode(data) as BufferSource,
     );
     return encodeBase64(concat(iv, ciphertext));
 }
@@ -60,7 +84,7 @@ export async function decryptAESGCMString(data: string, key64: string): Promise<
             key,
             ciphertext as BufferSource,
         );
-        return new TextDecoder().decode(plaintext);
+        return textDecoder.decode(plaintext);
     } catch {
         return null;
     }

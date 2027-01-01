@@ -48,8 +48,9 @@ export class EncryptionCache {
     private readonly maxDaemonStates = 500;
 
     constructor(options: EncryptionCacheOptions = {}) {
-        this.maxMessages = options.maxMessages ?? 160;
-        this.maxMessageBytes = options.maxMessageBytes ?? 8 * 1024 * 1024;
+        const isWebRuntime = typeof window !== 'undefined' && typeof document !== 'undefined';
+        this.maxMessages = options.maxMessages ?? (isWebRuntime ? 2000 : 160);
+        this.maxMessageBytes = options.maxMessageBytes ?? (isWebRuntime ? 32 * 1024 * 1024 : 8 * 1024 * 1024);
         this.maxSingleMessageBytes = options.maxSingleMessageBytes ?? 512 * 1024;
     }
 

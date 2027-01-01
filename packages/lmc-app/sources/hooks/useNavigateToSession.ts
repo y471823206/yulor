@@ -33,6 +33,11 @@ export function navigateToSession(
     const session = storage.getState().sessions[sessionId];
     if (session) {
         trackSessionSwitched(session);
+        // Kick off message fetch in parallel with route transition / mount
+        // instead of waiting until SessionView's useLayoutEffect fires.
+        void import('@/sync/sync')
+            .then((m) => m.sync.prefetchSessionMessages(sessionId))
+            .catch(() => {});
     }
 
     if (options?.replace) {

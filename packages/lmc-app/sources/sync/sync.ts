@@ -527,7 +527,14 @@ class Sync {
     // so a day of hopping between sessions cannot accumulate one window per
     // session visited. A released session reloads from scratch on next visit.
     private recentlyViewedSessions: string[] = [];
-    private static readonly MAX_MATERIALIZED_SESSIONS = 3;
+    // Desktop browsers have ample memory and users frequently hop among 8-15
+    // sidebar sessions; keeping 16 materialized windows avoids evicting active
+    // chats into cold reloads + skeletons on every switch.
+    private static readonly MAX_MATERIALIZED_SESSIONS =
+        typeof window !== 'undefined' && typeof document !== 'undefined' ? 16 : 3;
+    // Fast first-screen page size on cold session open; older messages stream
+    // immediately afterward via prefetchOlderMessagesInBackground.
+    private static readonly INITIAL_LATEST_PAGE_LIMIT = 30;
 
     private noteSessionViewed(sessionId: string) {
         this.recentlyViewedSessions = [
@@ -3185,7 +3192,7 @@ class Sync {
         encryption: ReturnType<Encryption['getSessionEncryption']> & {}
     ) => {
         const response = await apiSocket.request(
-            `/v3/sessions/${sessionId}/messages?before_seq=${SEQ_BACKWARD_INITIAL_SENTINEL}&limit=100`
+            `/v3/sessions/${sessionId}/messages?before_seq=${SEQ_BACKWARD_INITIAL_SENTINEL}&limit=${Sync.INITIAL_LATEST_PAGE_LIMIT}`
         );
         if (!response.ok) {
             throw new Error(`Failed to fetch initial page for ${sessionId}: ${response.status}`);
