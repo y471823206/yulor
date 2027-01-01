@@ -7,9 +7,10 @@ const { rpc, getFileAsset, readFileAssetParts } = vi.hoisted(() => ({
 }));
 vi.mock('@/sync/apiSocket', () => ({ apiSocket: { sessionRPC: rpc } }));
 vi.mock('@/sync/apiFileAssets', () => ({ getFileAsset, readFileAssetParts }));
-import { UnsupportedSavedImageError, parseMarkdownImageSource, loadMarkdownImage, loadSavedFileImage } from './markdownImage';
+import { UnsupportedSavedImageError, clearMarkdownImageCache, getCachedMarkdownImage, parseMarkdownImageSource, loadMarkdownImage, loadSavedFileImage } from './markdownImage';
 
 beforeEach(() => {
+    clearMarkdownImageCache();
     rpc.mockReset();
     getFileAsset.mockReset();
     readFileAssetParts.mockReset();
@@ -117,6 +118,7 @@ describe('Markdown image delivery', () => {
             await write(new Uint8Array([3, 4, 5]));
         });
         await expect(loadSavedFileImage(assetId)).resolves.toBe('data:image/png;base64,AQIDBAU=');
+        clearMarkdownImageCache();
 
         getFileAsset.mockResolvedValueOnce({
             manifest: { id: assetId, name: 'diagram.svg', mimeType: 'application/octet-stream', size: 2, parts: [{ size: 2, sha256: 'c' }] },
@@ -127,6 +129,7 @@ describe('Markdown image delivery', () => {
             await write(new Uint8Array([60, 62]));
         });
         await expect(loadSavedFileImage(assetId)).resolves.toBe('data:image/svg+xml;base64,PD4=');
+        clearMarkdownImageCache();
 
         getFileAsset.mockResolvedValueOnce({
             manifest: { id: assetId, name: 'report.pdf', mimeType: 'application/pdf', size: 10, parts: [{ size: 10, sha256: 'd' }] },
@@ -149,5 +152,14 @@ describe('Markdown image delivery', () => {
             expect(parseMarkdownImageSource(ext)).toBeNull();
         }
         expect(parseMarkdownImageSource('assets/photo.png')).toEqual({ kind: 'file', path: 'assets/photo.png', mime: 'image/png' });
+    });
+    it('caches resolved images so repeat views avoid redundant RPC downloads', async () => {
+        rpc.mockResolvedValue({ success: true, size: 1, content: 'AQ==', nextOffset: null });
+        const first = await loadMarkdownImage('s1', '/tmp/cached.png', 'image/png');
+        expect(first).toBe('data:image/png;base64,AQ==');
+        expect(getCachedMarkdownImage('s1', '/tmp/cached.png', 'image/png')).toBe(first);
+        const second = await loadMarkdownImage('s1', '/tmp/cached.png', 'image/png');
+        expect(second).toBe(first);
+        expect(rpc).toHaveBeenCalledTimes(1);
     });
 });
