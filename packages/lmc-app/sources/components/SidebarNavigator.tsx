@@ -5,7 +5,7 @@ import * as React from 'react';
 import { Drawer } from 'expo-router/drawer';
 import { useIsTablet, useHeaderHeight } from '@/utils/responsive';
 import { SidebarView } from './SidebarView';
-import { View, Platform } from 'react-native';
+import { View, Text, Platform } from 'react-native';
 import { InteractionPressable as Pressable } from '@/components/InteractionPressable';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { useGlobalSearchParams, usePathname, useRouter } from 'expo-router';
@@ -95,8 +95,27 @@ export const SidebarNavigator = React.memo(() => {
     const isDesktopLayout = workspaceReady && isTablet && !isStandalonePreview;
     const isAdmin = currentAccount.role === 'admin';
     const workbenchSplitOpen = useDesktopShell((state) => state.workbenchSplitOpen);
+    const focusedDraft = useDesktopShell((state) => state.focusedDraft);
     const showWorkbenchSplit = isDesktopLayout && Platform.OS === 'web' && isAdmin && workbenchSplitOpen && !inLounge;
     const showSidebar = isDesktopLayout && !collapsed;
+    // Listen for live draft focus events posted from the right StarHub Workbench iframe.
+    React.useEffect(() => {
+        if (Platform.OS !== 'web' || typeof window === 'undefined') return;
+        const onMessage = (ev: MessageEvent) => {
+            const data = ev?.data;
+            if (!data || typeof data !== 'object') return;
+            if (data.type === 'starhub:focus' && typeof data.topicId === 'string' && typeof data.title === 'string') {
+                useDesktopShell.getState().setFocusedDraft({
+                    topicId: data.topicId,
+                    title: data.title,
+                    slot: typeof data.slot === 'string' ? data.slot : 'wechat',
+                    status: typeof data.status === 'string' ? data.status : '',
+                });
+            }
+        };
+        window.addEventListener('message', onMessage);
+        return () => window.removeEventListener('message', onMessage);
+    }, []);
     // Standalone pages open on the rail every time, so what was opened there ends with the visit.
     React.useEffect(() => { if (!standalone) useDesktopShell.getState().setStandaloneExpanded(false); }, [standalone]);
     const { width: windowWidth } = useLayoutWindowDimensions();
@@ -205,6 +224,57 @@ export const SidebarNavigator = React.memo(() => {
                         screenOptions={drawerNavigationOptions}
                         drawerContent={isDesktopLayout ? drawerContent : undefined}
                     />
+                    {showWorkbenchSplit && focusedDraft && (
+                        <View
+                            testID="starhub-focused-draft-pill"
+                            style={{
+                                position: 'absolute',
+                                top: Math.max(10, webTopInset + 8),
+                                left: DESKTOP_NAV_RAIL_WIDTH + 10,
+                                right: 10,
+                                zIndex: 35,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 6,
+                                paddingHorizontal: 10,
+                                paddingVertical: 6,
+                                borderRadius: 10,
+                                backgroundColor: theme.dark ? 'rgba(30,41,59,0.95)' : 'rgba(239,246,255,0.96)',
+                                borderWidth: 1,
+                                borderColor: theme.dark ? 'rgba(96,165,250,0.35)' : 'rgba(59,130,246,0.28)',
+                            }}
+                        >
+                            <Ionicons name="document-text-outline" size={14} color="#2563EB" />
+                            <Text
+                                numberOfLines={1}
+                                style={{ flex: 1, fontSize: 12, fontWeight: '600', color: theme.colors.text }}
+                            >
+                                聚焦：{focusedDraft.title}
+                            </Text>
+                            <Pressable
+                                onPress={() => {
+                                    const slotName = focusedDraft.slot === 'cards' ? '图文贴' : focusedDraft.slot === 'video' ? '视频' : '公众号长文';
+                                    const snippet = `[当前聚焦稿件：${focusedDraft.topicId}｜《${focusedDraft.title}》｜${slotName}] `;
+                                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+                                        void navigator.clipboard.writeText(snippet);
+                                    }
+                                }}
+                                accessibilityRole="button"
+                                tooltip="复制聚焦稿件上下文，粘贴给星星直接改稿"
+                                style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: 'rgba(37,99,235,0.12)' }}
+                            >
+                                <Text style={{ fontSize: 11, fontWeight: '600', color: '#2563EB' }}>引用</Text>
+                            </Pressable>
+                            <Pressable
+                                onPress={() => useDesktopShell.getState().setFocusedDraft(null)}
+                                accessibilityRole="button"
+                                tooltip="取消聚焦"
+                                style={{ padding: 2 }}
+                            >
+                                <Ionicons name="close-outline" size={15} color={theme.colors.textSecondary} />
+                            </Pressable>
+                        </View>
+                    )}
                 </View>
                 {showWorkbenchSplit && (
                     <View

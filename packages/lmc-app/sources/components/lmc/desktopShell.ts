@@ -21,6 +21,13 @@ export const DESKTOP_LOGO_LEFT = (DESKTOP_NAV_RAIL_WIDTH - DESKTOP_LOGO_SIZE) / 
 export const DESKTOP_LOGO_TOP = 22;
 const NATIVE_SIDEBAR_WIDTH = 360;
 
+export interface FocusedWorkbenchDraft {
+    topicId: string;
+    title: string;
+    slot: string;
+    status: string;
+}
+
 interface DesktopShellState {
     /** Only for the standalone pages, and only until they are left: the chat pages keep their own saved choice. */
     standaloneExpanded: boolean;
@@ -32,6 +39,9 @@ interface DesktopShellState {
     workbenchSplitOpen: boolean;
     setWorkbenchSplitOpen: (open: boolean) => void;
     toggleWorkbenchSplit: () => void;
+    /** Live draft focused in the right StarHub Workbench iframe (postMessage bridge). */
+    focusedDraft: FocusedWorkbenchDraft | null;
+    setFocusedDraft: (draft: FocusedWorkbenchDraft | null) => void;
 }
 
 export const useDesktopShell = create<DesktopShellState>((set) => ({
@@ -40,8 +50,16 @@ export const useDesktopShell = create<DesktopShellState>((set) => ({
     searchRequests: 0,
     requestSearch: () => set((state) => ({ searchRequests: state.searchRequests + 1 })),
     workbenchSplitOpen: false,
-    setWorkbenchSplitOpen: (workbenchSplitOpen) => set({ workbenchSplitOpen }),
-    toggleWorkbenchSplit: () => set((state) => ({ workbenchSplitOpen: !state.workbenchSplitOpen })),
+    setWorkbenchSplitOpen: (workbenchSplitOpen) => set((state) => ({
+        workbenchSplitOpen,
+        focusedDraft: workbenchSplitOpen ? state.focusedDraft : null,
+    })),
+    toggleWorkbenchSplit: () => set((state) => ({
+        workbenchSplitOpen: !state.workbenchSplitOpen,
+        focusedDraft: !state.workbenchSplitOpen ? state.focusedDraft : null,
+    })),
+    focusedDraft: null,
+    setFocusedDraft: (focusedDraft) => set({ focusedDraft }),
 }));
 
 /** A standalone page starts on the rail whatever the chat pages were set to. */
