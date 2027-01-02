@@ -122,6 +122,7 @@ import {
 } from './notifications/service';
 import { registerSpecialistRoutes } from './specialists/routes';
 import { isSpecialistVisibleToAccount, specialistStore } from './specialists/store';
+import { escalateSpecialistFailureToCommander } from './specialists/failureEscalation';
 import {
     ensureSpecialistServiceAccount,
     isSpecialistServiceUsername,
@@ -4963,6 +4964,24 @@ export function lmcAuthRoutes(app:FastifyInstance<any, any, any, any>) {
                 error: run.error,
                 recipientAccountIds,
             });
+            if (run.status === 'failed') {
+                void escalateSpecialistFailureToCommander({
+                    runId: run.id,
+                    specialistId: specialist?.id || run.specialistId,
+                    specialistName: specialist?.name || run.specialistName,
+                    failedEngine: specialist?.execution?.agent ?? null,
+                    inputTitle: run.inputTitle,
+                    error: run.error,
+                    summary: run.summary,
+                    recipientAccountIds,
+                }).then((res) => {
+                    if (res.spawned) {
+                        console.info(`[specialists] escalated failure ${run.id} to commander session ${res.sessionId} (engine=${res.engine})`);
+                    }
+                }).catch((err) => {
+                    console.warn('[specialists] failure escalation skipped:', err instanceof Error ? err.message : String(err));
+                });
+            }
         },
         notifyRealtime: (accountIds: string[]) => notifySpecialistsChanged(accountIds),
         onAudit: async (actorId, action, detail) => {
