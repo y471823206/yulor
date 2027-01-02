@@ -181,7 +181,8 @@ export const DesktopNavRail = React.memo(function DesktopNavRail({ visible, topI
                             tooltip={readingRoom}
                             onPress={() => {
                                 if (isAdmin && Platform.OS === 'web') {
-                                    if (onBriefings) {
+                                    const onChat = pathname === '/' || pathname.startsWith('/session/') || pathname.startsWith('/new');
+                                    if (!onChat) {
                                         router.navigate('/');
                                         useDesktopShell.getState().setWorkbenchSplitOpen(true);
                                     } else {
@@ -195,8 +196,8 @@ export const DesktopNavRail = React.memo(function DesktopNavRail({ visible, topI
                             {unreadIssue ? <NavDot testID="rail-briefings-unread" tone="accent" /> : null}
                         </RailButton>
                     ) : null}
-                    {account.resourceHub ? <RailButton testID="rail-resources-button" icon="library-outline" active={onResources} label={t('lmc.hub.title')} onPress={() => void openResourceCenter(account.nativeResourceHub)} /> : null}
-                    <RailButton testID="rail-site-button" icon="globe-outline" active={onSite} label={siteLabel} onPress={() => router.navigate('/site')} />
+                    {account.resourceHub ? <RailButton testID="rail-resources-button" icon="library-outline" active={onResources} label={t('lmc.hub.title')} onPress={() => { useDesktopShell.getState().setWorkbenchSplitOpen(false); void openResourceCenter(account.nativeResourceHub); }} /> : null}
+                    <RailButton testID="rail-site-button" icon="globe-outline" active={onSite && !useDesktopShell.getState().workbenchSplitOpen} label={siteLabel} onPress={() => { useDesktopShell.getState().setWorkbenchSplitOpen(false); router.navigate('/site'); }} />
                     <AutomationCrewPopover placement="right" enabled={visible}>
                         <RailButton testID="rail-automation-button" icon="rocket-outline" label={automation.label} tooltip={CREW_POPOVER_REPLACES_TOOLTIP ? null : undefined} onPress={() => openAutomationHub()}>
                             {automation.count > 0

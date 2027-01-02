@@ -234,7 +234,8 @@ export const SidebarView = React.memo(() => {
                                     dot={unreadIssue ? 'accent' : null}
                                     onPress={() => {
                                         if (isAdmin && Platform.OS === 'web') {
-                                            if (inLounge) {
+                                            const onChat = pathname === '/' || pathname.startsWith('/session/') || pathname.startsWith('/new');
+                                            if (!onChat) {
                                                 router.navigate('/');
                                                 useDesktopShell.getState().setWorkbenchSplitOpen(true);
                                             } else {
@@ -253,7 +254,10 @@ export const SidebarView = React.memo(() => {
                                     label={t('lmc.hub.title')}
                                     tooltip={t('lmc.hub.title')}
                                     active={inResources}
-                                    onPress={() => void openResourceCenter(nativeResourceHub)}
+                                    onPress={() => {
+                                        useDesktopShell.getState().setWorkbenchSplitOpen(false);
+                                        void openResourceCenter(nativeResourceHub);
+                                    }}
                                 />
                             ) : null}
                             <BrandAction
@@ -261,8 +265,11 @@ export const SidebarView = React.memo(() => {
                                 icon="globe-outline"
                                 label={siteLabel}
                                 tooltip={siteLabel}
-                                active={inSite}
-                                onPress={() => router.navigate('/site')}
+                                active={inSite && !useDesktopShell.getState().workbenchSplitOpen}
+                                onPress={() => {
+                                    useDesktopShell.getState().setWorkbenchSplitOpen(false);
+                                    router.navigate('/site');
+                                }}
                             />
                             <Pressable
                                 testID="sidebar-toggle-button"

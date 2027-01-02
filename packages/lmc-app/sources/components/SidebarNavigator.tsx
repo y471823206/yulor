@@ -31,7 +31,6 @@ import { isBriefingsPath } from '@/utils/lmc/briefingsViewModel';
 import { shouldShowDesktopHistoryNav } from '@/utils/lmc/desktopHistoryNav';
 import { isStandaloneFilePreviewParams } from '@/utils/lmc/sessionFileUrl';
 import { StarhubWorkbenchScreen } from '@/starhub/StarhubWorkbenchScreen';
-import { Text } from '@/components/StyledText';
 
 const TAURI_HEADER_CONTROL_LEFT = Math.ceil(92 / DEFAULT_APP_ZOOM);
 
@@ -225,25 +224,25 @@ export const SidebarNavigator = React.memo(() => {
                             onPress={() => useDesktopShell.getState().setWorkbenchSplitOpen(false)}
                             accessibilityRole="button"
                             accessibilityLabel="收起工作台，回到大屏对话"
+                            tooltip="收起工作台，回到大屏对话"
                             style={({ pressed }) => ({
                                 position: 'absolute',
-                                bottom: 16,
-                                left: 14,
+                                top: '50%' as any,
+                                left: -12,
+                                marginTop: -24,
+                                width: 22,
+                                height: 48,
                                 zIndex: 40,
-                                flexDirection: 'row',
                                 alignItems: 'center',
-                                gap: 5,
-                                paddingHorizontal: 11,
-                                paddingVertical: 6,
+                                justifyContent: 'center',
                                 borderRadius: 999,
-                                backgroundColor: theme.dark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)',
+                                backgroundColor: theme.dark ? 'rgba(15,23,42,0.92)' : 'rgba(255,255,255,0.96)',
                                 borderWidth: 1,
-                                borderColor: theme.dark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.12)',
+                                borderColor: theme.dark ? 'rgba(148,163,184,0.32)' : 'rgba(15,23,42,0.14)',
                                 opacity: pressed ? 0.72 : 1,
                             })}
                         >
-                            <Ionicons name="chevron-forward-outline" size={14} color={theme.colors.text} />
-                            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.text }}>收起工作台</Text>
+                            <Ionicons name="chevron-forward-outline" size={14} color={theme.colors.textSecondary} />
                         </Pressable>
                     </View>
                 )}
