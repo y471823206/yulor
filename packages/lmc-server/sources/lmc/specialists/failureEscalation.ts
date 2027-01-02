@@ -6,17 +6,17 @@ import { randomKeyNaked } from '@/utils/randomKeyNaked';
 import { lmcAuth } from '../auth';
 import { encryptResourceJson } from '../access/resourceCrypto';
 import { createClusterRun } from '../access/clusterDispatch';
-import { resolveClusterAllowedEngines } from '../access/policy';
+import { resolveClusterAllowedEngines } from '../access/clusterRuntime';
 import { withHumanAccountWhere } from './serviceAccount';
-import type { CliEngine } from '../access/types';
+import type { SharedMachineEngine } from '../access/clusterRuntime';
 
 const COOLDOWN_MS = 30 * 60 * 1000;
 const recentEscalations = new Map<string, number>();
 
-function pickIndependentRecoveryEngine(failedEngine: string | null | undefined, allowed: CliEngine[]): CliEngine | null {
+function pickIndependentRecoveryEngine(failedEngine: string | null | undefined, allowed: SharedMachineEngine[]): SharedMachineEngine | null {
     if (allowed.length === 0) return null;
     const failed = (failedEngine || '').toLowerCase();
-    const order: CliEngine[] = failed === 'agy'
+    const order: SharedMachineEngine[] = failed === 'agy'
         ? ['codex', 'claude', 'agy']
         : failed === 'claude'
             ? ['codex', 'agy', 'claude']
@@ -42,7 +42,7 @@ export async function escalateSpecialistFailureToCommander(input: {
     error?: string | null;
     summary?: string | null;
     recipientAccountIds: string[];
-}): Promise<{ spawned: boolean; sessionId?: string; engine?: CliEngine; skippedReason?: string }> {
+}): Promise<{ spawned: boolean; sessionId?: string; engine?: SharedMachineEngine; skippedReason?: string }> {
     const now = Date.now();
     pruneCooldowns(now);
 
