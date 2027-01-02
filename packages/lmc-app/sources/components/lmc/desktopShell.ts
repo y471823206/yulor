@@ -28,6 +28,10 @@ interface DesktopShellState {
     /** Goes up by one each time the rail asks the sidebar to open its search field. */
     searchRequests: number;
     requestSearch: () => void;
+    /** Integrated split mode: left 28% live chat narrow rail + right 72% StarHub Workbench main canvas. */
+    workbenchSplitOpen: boolean;
+    setWorkbenchSplitOpen: (open: boolean) => void;
+    toggleWorkbenchSplit: () => void;
 }
 
 export const useDesktopShell = create<DesktopShellState>((set) => ({
@@ -35,6 +39,9 @@ export const useDesktopShell = create<DesktopShellState>((set) => ({
     setStandaloneExpanded: (standaloneExpanded) => set({ standaloneExpanded }),
     searchRequests: 0,
     requestSearch: () => set((state) => ({ searchRequests: state.searchRequests + 1 })),
+    workbenchSplitOpen: false,
+    setWorkbenchSplitOpen: (workbenchSplitOpen) => set({ workbenchSplitOpen }),
+    toggleWorkbenchSplit: () => set((state) => ({ workbenchSplitOpen: !state.workbenchSplitOpen })),
 }));
 
 /** A standalone page starts on the rail whatever the chat pages were set to. */
@@ -60,13 +67,21 @@ export function useSidebarCollapse(): { collapsed: boolean; standalone: boolean;
     const standalone = isStandalonePath(usePathname());
     const [zenMode, setZenMode] = useSettingMutable('zenMode');
     const standaloneExpanded = useDesktopShell((state) => state.standaloneExpanded);
+    const workbenchSplitOpen = useDesktopShell((state) => state.workbenchSplitOpen);
     const setCollapsed = React.useCallback((collapsed: boolean) => {
         runSidebarTransition(() => {
+            if (workbenchSplitOpen && !collapsed) {
+                useDesktopShell.getState().setWorkbenchSplitOpen(false);
+            }
             if (standalone) useDesktopShell.getState().setStandaloneExpanded(!collapsed);
             else setZenMode(collapsed);
         });
-    }, [standalone, setZenMode]);
-    return { collapsed: resolveSidebarCollapsed({ standalone, standaloneExpanded, zenMode }), standalone, setCollapsed };
+    }, [standalone, setZenMode, workbenchSplitOpen]);
+    return {
+        collapsed: workbenchSplitOpen ? true : resolveSidebarCollapsed({ standalone, standaloneExpanded, zenMode }),
+        standalone,
+        setCollapsed,
+    };
 }
 
 /** The ground the sidebar and the rail share with the page that is open. */

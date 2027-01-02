@@ -176,10 +176,21 @@ export const DesktopNavRail = React.memo(function DesktopNavRail({ visible, topI
                         <RailButton
                             testID="rail-briefings-button"
                             icon="newspaper-outline"
-                            active={onBriefings}
+                            active={onBriefings || useDesktopShell.getState().workbenchSplitOpen}
                             label={unreadIssue ? `${readingRoom}${zh ? '，有未读期刊' : ', unread issue'}` : readingRoom}
                             tooltip={readingRoom}
-                            onPress={() => router.navigate('/briefings')}
+                            onPress={() => {
+                                if (isAdmin && Platform.OS === 'web') {
+                                    if (onBriefings) {
+                                        router.navigate('/');
+                                        useDesktopShell.getState().setWorkbenchSplitOpen(true);
+                                    } else {
+                                        useDesktopShell.getState().toggleWorkbenchSplit();
+                                    }
+                                    return;
+                                }
+                                router.navigate('/briefings');
+                            }}
                         >
                             {unreadIssue ? <NavDot testID="rail-briefings-unread" tone="accent" /> : null}
                         </RailButton>

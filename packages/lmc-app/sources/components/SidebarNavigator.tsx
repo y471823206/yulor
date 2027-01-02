@@ -30,6 +30,8 @@ import { useCurrentLmcAccount } from '@/sync/adminSharingOverview';
 import { isBriefingsPath } from '@/utils/lmc/briefingsViewModel';
 import { shouldShowDesktopHistoryNav } from '@/utils/lmc/desktopHistoryNav';
 import { isStandaloneFilePreviewParams } from '@/utils/lmc/sessionFileUrl';
+import { StarhubWorkbenchScreen } from '@/starhub/StarhubWorkbenchScreen';
+import { Text } from '@/components/StyledText';
 
 const TAURI_HEADER_CONTROL_LEFT = Math.ceil(92 / DEFAULT_APP_ZOOM);
 
@@ -92,11 +94,15 @@ export const SidebarNavigator = React.memo(() => {
     const pendingApproval = auth.isAuthenticated && currentAccount.loaded && currentAccount.approvalPending;
     const workspaceReady = auth.isAuthenticated && !pendingApproval;
     const isDesktopLayout = workspaceReady && isTablet && !isStandalonePreview;
+    const isAdmin = currentAccount.role === 'admin';
+    const workbenchSplitOpen = useDesktopShell((state) => state.workbenchSplitOpen);
+    const showWorkbenchSplit = isDesktopLayout && Platform.OS === 'web' && isAdmin && workbenchSplitOpen && !inLounge;
     const showSidebar = isDesktopLayout && !collapsed;
     // Standalone pages open on the rail every time, so what was opened there ends with the visit.
     React.useEffect(() => { if (!standalone) useDesktopShell.getState().setStandaloneExpanded(false); }, [standalone]);
     const { width: windowWidth } = useLayoutWindowDimensions();
     const safeArea = useSafeAreaInsets();
+    const splitChatTotalWidth = DESKTOP_NAV_RAIL_WIDTH + Math.max(320, Math.min(430, Math.round((windowWidth - DESKTOP_NAV_RAIL_WIDTH) * 0.28)));
 
     // Calculate target drawer width
     const fullDrawerWidth = Platform.OS === 'web'
@@ -184,10 +190,64 @@ export const SidebarNavigator = React.memo(() => {
             {isDesktopLayout && Platform.OS === 'web' && (
                 <DesktopBrandLogo collapsed={!showSidebar} top={showSidebar ? webTopInset + DESKTOP_LOGO_TOP : railTopInset + RAIL_LOGO_OFFSET} />
             )}
-            <Drawer
-                screenOptions={drawerNavigationOptions}
-                drawerContent={isDesktopLayout ? drawerContent : undefined}
-            />
+            <View style={{ flex: 1, flexDirection: 'row', minWidth: 0 }}>
+                <View
+                    style={showWorkbenchSplit
+                        ? {
+                            width: splitChatTotalWidth,
+                            flexShrink: 0,
+                            flexGrow: 0,
+                            minWidth: 0,
+                            overflow: 'hidden',
+                        }
+                        : { flex: 1, minWidth: 0 }}
+                >
+                    <Drawer
+                        screenOptions={drawerNavigationOptions}
+                        drawerContent={isDesktopLayout ? drawerContent : undefined}
+                    />
+                </View>
+                {showWorkbenchSplit && (
+                    <View
+                        testID="starhub-workbench-split-pane"
+                        style={{
+                            flex: 1,
+                            minWidth: 0,
+                            borderLeftWidth: 1,
+                            borderLeftColor: theme.colors.divider,
+                            backgroundColor: theme.colors.surface,
+                            position: 'relative',
+                        }}
+                    >
+                        <StarhubWorkbenchScreen />
+                        <Pressable
+                            testID="starhub-workbench-split-close"
+                            onPress={() => useDesktopShell.getState().setWorkbenchSplitOpen(false)}
+                            accessibilityRole="button"
+                            accessibilityLabel="收起工作台，回到大屏对话"
+                            style={({ pressed }) => ({
+                                position: 'absolute',
+                                bottom: 16,
+                                left: 14,
+                                zIndex: 40,
+                                flexDirection: 'row',
+                                alignItems: 'center',
+                                gap: 5,
+                                paddingHorizontal: 11,
+                                paddingVertical: 6,
+                                borderRadius: 999,
+                                backgroundColor: theme.dark ? 'rgba(15,23,42,0.88)' : 'rgba(255,255,255,0.94)',
+                                borderWidth: 1,
+                                borderColor: theme.dark ? 'rgba(148,163,184,0.28)' : 'rgba(15,23,42,0.12)',
+                                opacity: pressed ? 0.72 : 1,
+                            })}
+                        >
+                            <Ionicons name="chevron-forward-outline" size={14} color={theme.colors.text} />
+                            <Text style={{ fontSize: 12, fontWeight: '600', color: theme.colors.text }}>收起工作台</Text>
+                        </Pressable>
+                    </View>
+                )}
+            </View>
             {/* Back and Forward, shown only in Tauri, overlay stacks, or deep detail routes. */}
             {isDesktopLayout && !showSidebar && !inLounge && <PersistentHeader pathname={pathname} />}
             {/* Phone: the session list is a floating card over whatever screen is open. */}

@@ -134,43 +134,30 @@ export const YulorLogo = React.memo(function YulorLogo({
 
     if (Platform.OS === 'web') {
         const extraStyle = flattenWebStyle(style);
-        const mark = React.createElement(
-            'svg',
-            {
-                viewBox: `0 0 ${VIEWBOX_SIZE} ${VIEWBOX_SIZE}`,
+        const logoSrc = skinDark ? '/assets/brand/logo-mark-light.png' : '/assets/brand/logo-mark-dark.png';
+        const mark = React.createElement('img', {
+            src: logoSrc,
+            alt: accessibilityLabel || '久承星',
+            width: size,
+            height: size,
+            'data-yulor-logo': palette.accent,
+            'data-testid': testID,
+            onError: (e: any) => {
+                if (e?.currentTarget && !e.currentTarget.dataset.fallback) {
+                    e.currentTarget.dataset.fallback = '1';
+                    e.currentTarget.src = '/jiuchengxing-favicon.png';
+                }
+            },
+            style: {
+                display: 'block',
                 width: size,
                 height: size,
-                role: accessibilityLabel ? 'img' : undefined,
-                'aria-label': accessibilityLabel || undefined,
-                'aria-hidden': accessibilityLabel ? undefined : true,
-                'data-yulor-logo': palette.accent,
-                'data-testid': testID,
-                style: {
-                    display: 'block',
-                    flexShrink: 0,
-                    ...extraStyle,
-                },
+                objectFit: 'contain',
+                borderRadius: borderRadius ?? Math.round(size * 0.24),
+                flexShrink: 0,
+                ...extraStyle,
             },
-            React.createElement(
-                'defs',
-                null,
-                React.createElement(
-                    'linearGradient',
-                    { id: gradId, ...MARK_GRADIENT },
-                    React.createElement('stop', { offset: '0%', stopColor: palette.start }),
-                    React.createElement('stop', { offset: '100%', stopColor: palette.end }),
-                ),
-                React.createElement(
-                    'linearGradient',
-                    { id: rimId, x1: '0', y1: '0', x2: '0', y2: '1' },
-                    ...MARK_RIM_STOPS.map((stop) => React.createElement('stop', { key: stop.offset, offset: stop.offset, stopColor: '#FFFFFF', stopOpacity: stop.opacity })),
-                ),
-            ),
-            React.createElement('rect', { width: VIEWBOX_SIZE, height: VIEWBOX_SIZE, rx, fill: `url(#${gradId})` }),
-            React.createElement('rect', { ...rim, fill: 'none', stroke: `url(#${rimId})`, strokeWidth: MARK_RIM_WIDTH }),
-            React.createElement('path', { d: MARK_JOIN_PATH, stroke: palette.dot, ...STROKE }),
-            React.createElement('path', { d: MARK_STEM_PATH, stroke: '#FFFFFF', ...STROKE }),
-        );
+        });
         if (!hatOverlay) return mark;
         // Exact `size × size` layout box; the hat overlay hangs outside it without shifting layout.
         return React.createElement(

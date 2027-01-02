@@ -230,9 +230,20 @@ export const SidebarView = React.memo(() => {
                                     icon="newspaper-outline"
                                     label={unreadIssue ? `${readingRoom}${zh ? '，有未读期刊' : ', unread issue'}` : readingRoom}
                                     tooltip={readingRoom}
-                                    active={inLounge}
+                                    active={inLounge || useDesktopShell.getState().workbenchSplitOpen}
                                     dot={unreadIssue ? 'accent' : null}
-                                    onPress={() => router.navigate('/briefings')}
+                                    onPress={() => {
+                                        if (isAdmin && Platform.OS === 'web') {
+                                            if (inLounge) {
+                                                router.navigate('/');
+                                                useDesktopShell.getState().setWorkbenchSplitOpen(true);
+                                            } else {
+                                                useDesktopShell.getState().toggleWorkbenchSplit();
+                                            }
+                                            return;
+                                        }
+                                        router.navigate('/briefings');
+                                    }}
                                 />
                             ) : null}
                             {resourceHub ? (

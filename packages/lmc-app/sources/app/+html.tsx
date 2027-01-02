@@ -10,13 +10,14 @@ export default function Root({ children }: { children: React.ReactNode }) {
     <html lang="en">
       <head>
         <meta charSet="utf-8" />
-        <meta name="application-name" content="Yulor" />
+        <title>久承星</title>
+        <meta name="application-name" content="久承星" />
         <meta name="apple-mobile-web-app-capable" content="yes" />
         <meta name="mobile-web-app-capable" content="yes" />
-        <meta name="apple-mobile-web-app-title" content="Yulor" />
+        <meta name="apple-mobile-web-app-title" content="久承星" />
         <link rel="manifest" href="/yulor.webmanifest" />
-        <link rel="icon" href="/yulor-favicon.ico?v=yulor4" />
-        <link rel="apple-touch-icon" sizes="180x180" href="/yulor-apple-touch-icon.png?v=yulor4" />
+        <link rel="icon" type="image/png" href="/jiuchengxing-favicon.png?v=jcx1" />
+        <link rel="apple-touch-icon" sizes="180x180" href="/jiuchengxing-favicon.png?v=jcx1" />
         <meta httpEquiv="X-UA-Compatible" content="IE=edge" />
         <meta name="viewport" content="width=device-width, initial-scale=1, shrink-to-fit=no" />
 
