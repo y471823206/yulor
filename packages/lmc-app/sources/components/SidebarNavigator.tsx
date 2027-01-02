@@ -96,8 +96,16 @@ export const SidebarNavigator = React.memo(() => {
     const isAdmin = currentAccount.role === 'admin';
     const workbenchSplitOpen = useDesktopShell((state) => state.workbenchSplitOpen);
     const focusedDraft = useDesktopShell((state) => state.focusedDraft);
-    const showWorkbenchSplit = isDesktopLayout && Platform.OS === 'web' && isAdmin && workbenchSplitOpen && !inLounge;
+    const showWorkbenchSplit = isDesktopLayout && Platform.OS === 'web' && isAdmin && workbenchSplitOpen && !inLounge && !standalone;
     const showSidebar = isDesktopLayout && !collapsed;
+    // When navigating from chat into any standalone page (e.g. /community 社区与反馈, /settings, /marketplace), auto-close split view so the page opens cleanly full-screen.
+    const prevStandaloneRef = React.useRef(standalone);
+    React.useEffect(() => {
+        if (!prevStandaloneRef.current && standalone && useDesktopShell.getState().workbenchSplitOpen) {
+            useDesktopShell.getState().setWorkbenchSplitOpen(false);
+        }
+        prevStandaloneRef.current = standalone;
+    }, [standalone]);
     // Listen for live draft focus events posted from the right StarHub Workbench iframe.
     React.useEffect(() => {
         if (Platform.OS !== 'web' || typeof window === 'undefined') return;
@@ -249,30 +257,11 @@ export const SidebarNavigator = React.memo(() => {
                                 numberOfLines={1}
                                 style={{ flex: 1, fontSize: 12, fontWeight: '600', color: theme.colors.text }}
                             >
-                                聚焦：{focusedDraft.title}
+                                正在看：{focusedDraft.title}
                             </Text>
-                            <Pressable
-                                onPress={() => {
-                                    const slotName = focusedDraft.slot === 'cards' ? '图文贴' : focusedDraft.slot === 'video' ? '视频' : '公众号长文';
-                                    const snippet = `[当前聚焦稿件：${focusedDraft.topicId}｜《${focusedDraft.title}》｜${slotName}] `;
-                                    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
-                                        void navigator.clipboard.writeText(snippet);
-                                    }
-                                }}
-                                accessibilityRole="button"
-                                tooltip="复制聚焦稿件上下文，粘贴给星星直接改稿"
-                                style={{ paddingHorizontal: 6, paddingVertical: 2, borderRadius: 6, backgroundColor: 'rgba(37,99,235,0.12)' }}
-                            >
-                                <Text style={{ fontSize: 11, fontWeight: '600', color: '#2563EB' }}>引用</Text>
-                            </Pressable>
-                            <Pressable
-                                onPress={() => useDesktopShell.getState().setFocusedDraft(null)}
-                                accessibilityRole="button"
-                                tooltip="取消聚焦"
-                                style={{ padding: 2 }}
-                            >
-                                <Ionicons name="close-outline" size={15} color={theme.colors.textSecondary} />
-                            </Pressable>
+                            <Text style={{ fontSize: 11, fontWeight: '600', color: '#2563EB' }}>
+                                {focusedDraft.slot === 'cards' ? '图文贴' : focusedDraft.slot === 'video' ? '视频' : '公众号'}
+                            </Text>
                         </View>
                     )}
                 </View>
