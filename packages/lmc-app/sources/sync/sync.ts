@@ -1,4 +1,5 @@
 import { resolveSessionSendIntent } from '@/sync/sessionState';
+import { useDesktopShell } from '@/components/lmc/desktopShell';
 import { CLUSTER_MIN_AGENT_VERSION } from '@/utils/lmc/clusterNewSession';
 import { computeOlderPaginationResult, findMinServerSeq, runOlderMessagesScan } from './olderMessagesPagination';
 import { isMatchingQueueReceipt, isMatchingQueuedPromptMessage } from './queueReceiptRecovery';
@@ -1199,6 +1200,13 @@ class Sync {
             && session.metadata?.orchestration?.role !== 'worker',
         );
 
+        const shellState = useDesktopShell.getState();
+        const workbenchFocusPrompt = shellState.workbenchSplitOpen && shellState.focusedDraft
+            ? `# 当前久承星工作台实时聚焦上下文\n用户右侧正打开「星枢工作台」，当前聚焦稿件：《${shellState.focusedDraft.title}》（topicId=${shellState.focusedDraft.topicId}，当前槽位=${shellState.focusedDraft.slot === 'cards' ? '图文贴' : shellState.focusedDraft.slot === 'video' ? '视频' : '公众号长文'}，状态=${shellState.focusedDraft.status || '进行中'}）。\n用户问“当前在哪个页面/看哪篇稿件”或直接说“改一下开头/这篇稿子”时，即指这篇聚焦稿件；如需读取或修改全文，可直接调用本机星枢接口 http://127.0.0.1:4173/api/content/drafts 或读取 D:\\dev-projects\\starhub\\data\\content-drafts.json。`
+            : (shellState.workbenchSplitOpen
+                ? '# 当前久承星工作台实时聚焦上下文\n用户右侧正打开「星枢工作台」（内容产线 / 搜推策略 / 产品研发），当前尚未点开具体单篇稿件。'
+                : '');
+
         // Create user message content with metadata
         const content: RawRecord = {
             role: 'user',
@@ -1215,6 +1223,7 @@ class Sync {
                 // turning it off stops costing tokens from the next message on.
                 appendSystemPrompt: [
                     systemPrompt,
+                    workbenchFocusPrompt,
                     interactiveAnswersPrompt(currentSettings.interactiveAnswers),
                     composerPredictionPrompt(allowComposerPrediction),
                     '# Inline Image Previews\nWhen referencing a generated image, chart, or screenshot for the user to inspect, embed it directly with Markdown image syntax (`![brief caption](/absolute/path/to/image.png)` or an HTTPS/saved-file URL) so the client displays an inline preview automatically.',
